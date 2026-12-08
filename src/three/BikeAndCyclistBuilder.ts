@@ -2,13 +2,9 @@ import * as THREE from 'three';
 import { CyclistCustomization, FootballClub, TireCompound, VisorStyle } from '../types/game';
 import {
   createBrakeDiscTexture,
-  createCarbonWeaveNormalTexture,
   createCarbonWeaveTexture,
   createContactShadowTexture,
-  createFabricNormalTexture,
   createJerseyTexture,
-  createTireNormalTexture,
-  createTireRoughnessTexture,
 } from './textures';
 
 export function getVisorAppearance(style: VisorStyle): {
@@ -265,93 +261,83 @@ export function buildBikeAndCyclist(
   root.add(contactShadow);
 
   const carbonTex = createCarbonWeaveTexture(maxAnisotropy);
-  const carbonNormalTex = createCarbonWeaveNormalTexture(maxAnisotropy);
-  const tireNormalTex = createTireNormalTexture(maxAnisotropy);
-  const tireRoughnessTex = createTireRoughnessTexture(maxAnisotropy);
   const brakeDiscTex = createBrakeDiscTexture(maxAnisotropy);
-  const fabricNormalTex = createFabricNormalTexture(maxAnisotropy);
 
-  // Materials (PBR with realistic clearcoat, carbon weave, fabric sheen & brushed metal)
+  // Clean Stylized Arcade Materials
   const frameMat = new THREE.MeshPhysicalMaterial({
     color: initialCustom.bikeColor,
-    metalness: 0.5,
-    roughness: 0.17,
-    clearcoat: 1.0,
-    clearcoatRoughness: 0.06,
-    envMapIntensity: 1.28,
+    metalness: 0.2,
+    roughness: 0.34,
+    clearcoat: 0.38,
+    clearcoatRoughness: 0.18,
+    envMapIntensity: 0.72,
   });
 
   const carbonDarkMat = new THREE.MeshStandardMaterial({
-    color: 0x1a1f29,
+    color: 0x222938,
     map: carbonTex,
-    normalMap: carbonNormalTex,
-    normalScale: new THREE.Vector2(0.7, 0.7),
-    metalness: 0.28,
-    roughness: 0.44,
-    envMapIntensity: 1.15,
+    metalness: 0.15,
+    roughness: 0.55,
+    envMapIntensity: 0.65,
   });
 
   const rimMat = new THREE.MeshStandardMaterial({
-    color: initialCustom.rimColor || (initialCustom.frameStyle === 'classic-track' ? '#d4dce6' : '#1e2430'),
-    metalness: 0.84,
-    roughness: 0.22,
-    envMapIntensity: 1.22,
+    color: initialCustom.rimColor || (initialCustom.frameStyle === 'classic-track' ? '#d4dce6' : '#263042'),
+    metalness: 0.48,
+    roughness: 0.32,
+    envMapIntensity: 0.75,
   });
 
   const tireMat = new THREE.MeshStandardMaterial({
-    color: 0x15171c,
-    normalMap: tireNormalTex,
-    normalScale: new THREE.Vector2(0.42, 0.42),
-    roughnessMap: tireRoughnessTex,
-    metalness: 0.04,
-    roughness: 0.88,
+    color: 0x222630,
+    metalness: 0.05,
+    roughness: 0.65,
   });
 
   const tireStripeMat = new THREE.MeshStandardMaterial({
     color: getTireCompoundColor(initialCustom.tireCompound, '#a17c55'),
     metalness: 0.08,
-    roughness: 0.65,
+    roughness: 0.55,
   });
 
   const chromeMat = new THREE.MeshPhysicalMaterial({
     color: 0xd4dde8,
-    metalness: 0.94,
-    roughness: 0.14,
-    anisotropy: 0.75,
-    envMapIntensity: 1.32,
+    metalness: 0.55,
+    roughness: 0.28,
+    envMapIntensity: 0.8,
   });
 
   const discMat = new THREE.MeshStandardMaterial({
     color: 0xc2ccd8,
     map: brakeDiscTex,
-    metalness: 0.82,
-    roughness: 0.3,
+    metalness: 0.48,
+    roughness: 0.38,
   });
 
   const skinMat = new THREE.MeshStandardMaterial({
     color: initialCustom.skinTone || '#d9a07c',
     metalness: 0.02,
-    roughness: 0.66,
+    roughness: 0.68,
   });
 
   const helmetMat = new THREE.MeshPhysicalMaterial({
     color: initialCustom.helmetColor,
-    metalness: 0.28,
-    roughness: 0.16,
-    clearcoat: 1.0,
-    clearcoatRoughness: 0.06,
-    envMapIntensity: 1.28,
+    metalness: 0.16,
+    roughness: 0.3,
+    clearcoat: 0.4,
+    clearcoatRoughness: 0.16,
+    envMapIntensity: 0.75,
   });
 
   const initVisor = getVisorAppearance(initialCustom.visorStyle);
   const visorMat = new THREE.MeshPhysicalMaterial({
     color: initVisor.color,
-    metalness: initVisor.metalness,
-    roughness: 0.05,
-    clearcoat: 1.0,
-    iridescence: initVisor.iridescence,
-    iridescenceIOR: 1.35,
-    envMapIntensity: 1.4,
+    metalness: initVisor.metalness * 0.55,
+    roughness: 0.18,
+    clearcoat: 0.45,
+    iridescence: initVisor.iridescence * 0.4,
+    iridescenceIOR: 1.3,
+    envMapIntensity: 0.8,
     transparent: initVisor.opacity < 1,
     opacity: initVisor.opacity,
   });
@@ -380,38 +366,27 @@ export function buildBikeAndCyclist(
 
   const jerseyMat = new THREE.MeshPhysicalMaterial({
     map: jerseyTex,
-    normalMap: fabricNormalTex,
-    normalScale: new THREE.Vector2(0.42, 0.42),
-    metalness: 0.02,
-    roughness: 0.84,
-    sheen: 0.72,
-    sheenRoughness: 0.55,
-    sheenColor: new THREE.Color(0xffffff),
+    metalness: 0.04,
+    roughness: 0.7,
   });
 
   const shortsMat = new THREE.MeshPhysicalMaterial({
     color: initialCustom.shortsColor,
-    normalMap: fabricNormalTex,
-    normalScale: new THREE.Vector2(0.42, 0.42),
-    metalness: 0.02,
-    roughness: 0.86,
-    sheen: 0.55,
-    sheenRoughness: 0.6,
+    metalness: 0.04,
+    roughness: 0.74,
   });
 
   const shoesMat = new THREE.MeshPhysicalMaterial({
     color: initialCustom.shoesColor,
-    metalness: 0.2,
-    roughness: 0.34,
-    clearcoat: 0.6,
+    metalness: 0.12,
+    roughness: 0.42,
+    clearcoat: 0.25,
   });
 
   const glovesMat = new THREE.MeshStandardMaterial({
     color: initialCustom.glovesColor,
-    normalMap: fabricNormalTex,
-    normalScale: new THREE.Vector2(0.35, 0.35),
     metalness: 0.04,
-    roughness: 0.78,
+    roughness: 0.72,
   });
 
   // Frame key coordinates (local +Z forward)
@@ -986,8 +961,8 @@ export function buildBikeAndCyclist(
 
       const visorAppearance = getVisorAppearance(custom.visorStyle);
       visorMat.color.setHex(visorAppearance.color);
-      visorMat.iridescence = visorAppearance.iridescence;
-      visorMat.metalness = visorAppearance.metalness;
+      visorMat.iridescence = visorAppearance.iridescence * 0.4;
+      visorMat.metalness = visorAppearance.metalness * 0.55;
       visorMat.transparent = visorAppearance.opacity < 1;
       visorMat.opacity = visorAppearance.opacity;
       visorMat.needsUpdate = true;
@@ -1112,11 +1087,7 @@ export function buildBikeAndCyclist(
       shadowTex.dispose();
       jerseyTex.dispose();
       carbonTex.dispose();
-      carbonNormalTex.dispose();
-      tireNormalTex.dispose();
-      tireRoughnessTex.dispose();
       brakeDiscTex.dispose();
-      fabricNormalTex.dispose();
       root.traverse((obj) => {
         if ((obj as THREE.Mesh).isMesh) {
           const m = obj as THREE.Mesh;

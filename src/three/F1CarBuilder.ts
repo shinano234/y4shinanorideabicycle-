@@ -3,14 +3,10 @@ import { CyclistCustomization, FootballClub } from '../types/game';
 import { BikeAndCyclistRig, getTireCompoundColor, getVisorAppearance } from './BikeAndCyclistBuilder';
 import {
   createBrakeDiscTexture,
-  createCarbonWeaveNormalTexture,
   createCarbonWeaveTexture,
   createContactShadowTexture,
   createF1DashTexture,
-  createFabricNormalTexture,
   createJerseyTexture,
-  createTireNormalTexture,
-  createTireRoughnessTexture,
 } from './textures';
 
 function createF1ChassisProfileGeometry(): THREE.ExtrudeGeometry {
@@ -165,14 +161,10 @@ export function buildF1Car(
   root.add(contactShadow);
 
   const carbonTex = createCarbonWeaveTexture(maxAnisotropy);
-  const carbonNormalTex = createCarbonWeaveNormalTexture(maxAnisotropy);
-  const tireNormalTex = createTireNormalTexture(maxAnisotropy);
-  const tireRoughnessTex = createTireRoughnessTexture(maxAnisotropy);
   const brakeDiscTex = createBrakeDiscTexture(maxAnisotropy);
-  const fabricNormalTex = createFabricNormalTexture(maxAnisotropy);
   const f1DashTex = createF1DashTexture();
 
-  // Materials
+  // Stylized Arcade Materials (clean, vibrant, bold color)
   const primaryColor = initialCustom.useClubColors
     ? initialClub.primaryColor
     : initialCustom.bikeColor;
@@ -185,105 +177,99 @@ export function buildF1Car(
 
   const bodyMat = new THREE.MeshPhysicalMaterial({
     color: primaryColor,
-    metalness: 0.52,
-    roughness: 0.16,
-    clearcoat: 1.0,
-    clearcoatRoughness: 0.05,
-    envMapIntensity: 1.32,
+    metalness: 0.18,
+    roughness: 0.34,
+    clearcoat: 0.38,
+    clearcoatRoughness: 0.18,
+    envMapIntensity: 0.72,
   });
 
   const secondaryMat = new THREE.MeshPhysicalMaterial({
     color: secondaryColor,
-    metalness: 0.44,
-    roughness: 0.18,
-    clearcoat: 0.92,
-    clearcoatRoughness: 0.07,
-    envMapIntensity: 1.25,
+    metalness: 0.16,
+    roughness: 0.36,
+    clearcoat: 0.35,
+    clearcoatRoughness: 0.2,
+    envMapIntensity: 0.7,
   });
 
   const accentMat = new THREE.MeshStandardMaterial({
     color: accentColor,
     emissive: accentColor,
-    emissiveIntensity: 0.15,
-    metalness: 0.45,
-    roughness: 0.28,
+    emissiveIntensity: 0.12,
+    metalness: 0.18,
+    roughness: 0.35,
   });
 
   const carbonMat = new THREE.MeshStandardMaterial({
-    color: 0x1a1e28,
+    color: 0x222938,
     map: carbonTex,
-    normalMap: carbonNormalTex,
-    normalScale: new THREE.Vector2(0.75, 0.75),
-    metalness: 0.3,
-    roughness: 0.42,
-    envMapIntensity: 1.18,
+    metalness: 0.15,
+    roughness: 0.55,
+    envMapIntensity: 0.65,
   });
 
   const tireMat = new THREE.MeshStandardMaterial({
-    color: 0x15171d,
-    normalMap: tireNormalTex,
-    normalScale: new THREE.Vector2(0.45, 0.45),
-    roughnessMap: tireRoughnessTex,
-    metalness: 0.04,
-    roughness: 0.9,
+    color: 0x222630,
+    metalness: 0.05,
+    roughness: 0.65,
   });
 
   const rimMat = new THREE.MeshStandardMaterial({
-    color: initialCustom.rimColor || '#1c222e',
-    metalness: 0.84,
-    roughness: 0.22,
-    envMapIntensity: 1.2,
+    color: initialCustom.rimColor || '#263042',
+    metalness: 0.48,
+    roughness: 0.32,
+    envMapIntensity: 0.75,
   });
 
   const tireStripeMat = new THREE.MeshStandardMaterial({
     color: getTireCompoundColor(initialCustom.tireCompound, accentColor),
     emissive: getTireCompoundColor(initialCustom.tireCompound, accentColor),
     emissiveIntensity: 0.16,
-    metalness: 0.3,
-    roughness: 0.35,
+    metalness: 0.15,
+    roughness: 0.4,
   });
 
   const chromeMat = new THREE.MeshPhysicalMaterial({
-    color: 0xd8e0ea,
-    metalness: 0.95,
-    roughness: 0.12,
-    anisotropy: 0.8,
-    envMapIntensity: 1.35,
+    color: 0xd8e2ee,
+    metalness: 0.55,
+    roughness: 0.28,
+    envMapIntensity: 0.8,
   });
 
   const brakeDiscMat = new THREE.MeshStandardMaterial({
-    color: 0x525864,
+    color: 0x646e7d,
     map: brakeDiscTex,
-    emissive: 0xff4500,
+    emissive: 0x000000,
     emissiveIntensity: 0.0,
-    metalness: 0.78,
-    roughness: 0.36,
+    metalness: 0.45,
+    roughness: 0.45,
   });
 
   const caliperMat = new THREE.MeshStandardMaterial({
     color: accentColor,
-    metalness: 0.58,
-    roughness: 0.26,
+    metalness: 0.25,
+    roughness: 0.35,
   });
 
   const helmetMat = new THREE.MeshPhysicalMaterial({
     color: initialCustom.helmetColor,
-    metalness: 0.36,
-    roughness: 0.14,
-    clearcoat: 1.0,
-    clearcoatRoughness: 0.05,
-    envMapIntensity: 1.32,
+    metalness: 0.16,
+    roughness: 0.3,
+    clearcoat: 0.4,
+    clearcoatRoughness: 0.16,
+    envMapIntensity: 0.75,
   });
 
   const initVisor = getVisorAppearance(initialCustom.visorStyle);
   const visorMat = new THREE.MeshPhysicalMaterial({
     color: initVisor.color,
-    metalness: initVisor.metalness,
-    roughness: 0.05,
-    clearcoat: 1.0,
-    iridescence: initVisor.iridescence,
-    iridescenceIOR: 1.4,
-    envMapIntensity: 1.45,
+    metalness: initVisor.metalness * 0.55,
+    roughness: 0.18,
+    clearcoat: 0.45,
+    iridescence: initVisor.iridescence * 0.4,
+    iridescenceIOR: 1.3,
+    envMapIntensity: 0.8,
     transparent: initVisor.opacity < 1,
     opacity: initVisor.opacity,
   });
@@ -301,20 +287,16 @@ export function buildF1Car(
 
   const liveryMat = new THREE.MeshPhysicalMaterial({
     map: liveryTex,
-    normalMap: fabricNormalTex,
-    normalScale: new THREE.Vector2(0.32, 0.32),
-    metalness: 0.38,
-    roughness: 0.2,
-    clearcoat: 0.95,
-    clearcoatRoughness: 0.07,
-    envMapIntensity: 1.28,
+    metalness: 0.1,
+    roughness: 0.42,
+    clearcoat: 0.3,
+    clearcoatRoughness: 0.22,
+    envMapIntensity: 0.7,
   });
 
   const shortsMat = new THREE.MeshStandardMaterial({
     color: initialCustom.shortsColor,
-    normalMap: fabricNormalTex,
-    normalScale: new THREE.Vector2(0.4, 0.4),
-    roughness: 0.8,
+    roughness: 0.72,
   });
   const shoesMat = new THREE.MeshStandardMaterial({
     color: initialCustom.shoesColor,
@@ -322,9 +304,7 @@ export function buildF1Car(
   });
   const glovesMat = new THREE.MeshStandardMaterial({
     color: initialCustom.glovesColor,
-    normalMap: fabricNormalTex,
-    normalScale: new THREE.Vector2(0.4, 0.4),
-    roughness: 0.72,
+    roughness: 0.7,
   });
 
   // 1. Carbon Venturi Underfloor + Edge Wings + Rear Diffuser
@@ -491,8 +471,8 @@ export function buildF1Car(
   const tailLightMat = new THREE.MeshStandardMaterial({
     color: 0xef4444,
     emissive: 0xdc2626,
-    emissiveIntensity: 1.8,
-    roughness: 0.18,
+    emissiveIntensity: 1.0,
+    roughness: 0.25,
   });
   const rainLight = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.12, 0.05), tailLightMat);
   rainLight.position.set(0, 0.25, -1.66);
@@ -504,10 +484,10 @@ export function buildF1Car(
   carGroup.add(exhaust);
 
   const exhaustGlowMat = new THREE.MeshStandardMaterial({
-    color: 0x111318,
-    emissive: 0xf97316,
-    emissiveIntensity: 0.1,
-    roughness: 0.4,
+    color: 0x1a1e28,
+    emissive: 0x000000,
+    emissiveIntensity: 0.0,
+    roughness: 0.5,
   });
   const exhaustBore = new THREE.Mesh(new THREE.CircleGeometry(0.041, 14), exhaustGlowMat);
   exhaustBore.rotation.y = Math.PI;
@@ -708,7 +688,6 @@ export function buildF1Car(
 
   const emptyGroup = new THREE.Group();
   let wheelAngle = 0;
-  let rainPulseClock = 0;
 
   return {
     root,
@@ -756,8 +735,8 @@ export function buildF1Car(
 
       const visorAppearance = getVisorAppearance(custom.visorStyle);
       visorMat.color.setHex(visorAppearance.color);
-      visorMat.iridescence = visorAppearance.iridescence;
-      visorMat.metalness = visorAppearance.metalness;
+      visorMat.iridescence = visorAppearance.iridescence * 0.4;
+      visorMat.metalness = visorAppearance.metalness * 0.55;
       visorMat.transparent = visorAppearance.opacity < 1;
       visorMat.opacity = visorAppearance.opacity;
       visorMat.needsUpdate = true;
@@ -813,41 +792,20 @@ export function buildF1Car(
         dt
       );
 
-      // Realistic suspension body roll in corners + pitch squat/dive on throttle & braking
-      const rollTarget = -leanAngle * 0.16;
+      // Clean arcade body roll & subtle pitch
+      const rollTarget = -leanAngle * 0.08;
       carGroup.rotation.z = THREE.MathUtils.damp(carGroup.rotation.z, rollTarget, 10, dt);
-      carGroup.rotation.x = THREE.MathUtils.damp(carGroup.rotation.x, accelPitch, 10, dt);
+      carGroup.rotation.x = THREE.MathUtils.damp(carGroup.rotation.x, accelPitch * 0.35, 10, dt);
 
       // DRS flap opens when boosting
       const drsTargetX = isBoosting ? 0.04 : 0.34;
       rwDrsFlap.rotation.x = THREE.MathUtils.damp(rwDrsFlap.rotation.x, drsTargetX, 12, dt);
 
-      // Carbon brake rotors glow orange-red, rain light pulses under ERS/braking, exhaust glows hot under load
-      rainPulseClock += dt;
-      const targetHeat = isBraking && speedMps > 10 ? 2.5 : 0.0;
-      brakeDiscMat.emissiveIntensity = THREE.MathUtils.damp(
-        brakeDiscMat.emissiveIntensity,
-        targetHeat,
-        isBraking ? 8 : 3,
-        dt
-      );
-      const rainPulse =
-        !isBraking && speedMps > 20
-          ? 1.2 + Math.max(0, Math.sin(rainPulseClock * 18)) * 1.4
-          : isBraking
-            ? 3.8
-            : 1.5;
+      // Clean steady tail light without realistic brake heat glow or exhaust bore embers
       tailLightMat.emissiveIntensity = THREE.MathUtils.damp(
         tailLightMat.emissiveIntensity,
-        rainPulse,
+        isBraking ? 2.2 : 1.0,
         14,
-        dt
-      );
-      const targetExhaustHeat = isBoosting ? 2.8 : speedMps > 60 ? 1.15 : 0.1;
-      exhaustGlowMat.emissiveIntensity = THREE.MathUtils.damp(
-        exhaustGlowMat.emissiveIntensity,
-        targetExhaustHeat,
-        8,
         dt
       );
 
@@ -855,18 +813,14 @@ export function buildF1Car(
       headGroup.rotation.y = THREE.MathUtils.damp(headGroup.rotation.y, steerAngle * 0.32, 10, dt);
 
       // ERS / slipstream wake glow
-      const targetGlow = isBoosting ? 0.22 : 0;
+      const targetGlow = isBoosting ? 0.26 : 0;
       boostGlowMat.opacity = THREE.MathUtils.damp(boostGlowMat.opacity, targetGlow, 10, dt);
     },
     dispose() {
       shadowTex.dispose();
       liveryTex.dispose();
       carbonTex.dispose();
-      carbonNormalTex.dispose();
-      tireNormalTex.dispose();
-      tireRoughnessTex.dispose();
       brakeDiscTex.dispose();
-      fabricNormalTex.dispose();
       f1DashTex.dispose();
       root.traverse((obj) => {
         if ((obj as THREE.Mesh).isMesh) {

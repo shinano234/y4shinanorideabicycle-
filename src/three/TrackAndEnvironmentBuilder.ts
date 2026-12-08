@@ -1,20 +1,14 @@
 import * as THREE from 'three';
 import { EnvironmentConfig, GameMode } from '../types/game';
 import {
-  createAsphaltBumpTexture,
-  createAsphaltNormalTexture,
-  createAsphaltRoughnessTexture,
   createAsphaltTexture,
   createBuildingTexture,
   createCaseOhSignTexture,
   createCaseOhTagTexture,
-  createCurbNormalTexture,
   createDistanceBannerTexture,
   createFinishBannerTexture,
-  createGroundNormalTexture,
   createGroundTexture,
   createSkyDomeTexture,
-  createWaterNormalTexture,
 } from './textures';
 
 export type TrackObstacleType = 'cone' | 'barrier' | 'puddle' | 'rock' | 'log' | 'ramp';
@@ -226,18 +220,15 @@ export function buildTrackAndEnvironment(
   groundGeo.computeVertexNormals();
 
   const groundTex = createGroundTexture(env.id, maxAnisotropy);
-  const groundNormalTex = createGroundNormalTexture(env.id, maxAnisotropy);
   const groundMat = new THREE.MeshStandardMaterial({
     map: groundTex,
-    normalMap: groundNormalTex,
-    normalScale: new THREE.Vector2(0.85, 0.85),
-    roughness: 0.92,
-    metalness: 0.02,
+    roughness: 0.85,
+    metalness: 0.0,
   });
   const groundMesh = new THREE.Mesh(groundGeo, groundMat);
   groundMesh.receiveShadow = true;
   group.add(groundMesh);
-  disposables.push(groundGeo, groundTex, groundNormalTex, groundMat);
+  disposables.push(groundGeo, groundTex, groundMat);
 
   // Build Road + Curbs vertices along curve
   for (let i = 0; i <= segments; i++) {
@@ -301,19 +292,11 @@ export function buildTrackAndEnvironment(
   roadGeo.computeVertexNormals();
 
   const asphaltTex = createAsphaltTexture(maxAnisotropy);
-  const asphaltBumpTex = createAsphaltBumpTexture(maxAnisotropy);
-  const asphaltNormalTex = createAsphaltNormalTexture(maxAnisotropy);
-  const asphaltRoughnessTex = createAsphaltRoughnessTexture(maxAnisotropy);
   const roadMat = new THREE.MeshStandardMaterial({
     map: asphaltTex,
-    bumpMap: asphaltBumpTex,
-    bumpScale: 0.022,
-    normalMap: asphaltNormalTex,
-    normalScale: new THREE.Vector2(0.65, 0.65),
-    roughnessMap: asphaltRoughnessTex,
-    roughness: 0.86,
-    metalness: 0.08,
-    envMapIntensity: 1.32,
+    roughness: 0.78,
+    metalness: 0.02,
+    envMapIntensity: 0.5,
     polygonOffset: true,
     polygonOffsetFactor: -1,
     polygonOffsetUnits: -1,
@@ -321,16 +304,8 @@ export function buildTrackAndEnvironment(
   const roadMesh = new THREE.Mesh(roadGeo, roadMat);
   roadMesh.receiveShadow = true;
   group.add(roadMesh);
-  disposables.push(
-    roadGeo,
-    asphaltTex,
-    asphaltBumpTex,
-    asphaltNormalTex,
-    asphaltRoughnessTex,
-    roadMat
-  );
+  disposables.push(roadGeo, asphaltTex, roadMat);
 
-  const curbNormalTex = createCurbNormalTexture(maxAnisotropy);
   const curbGeo = new THREE.BufferGeometry();
   curbGeo.setAttribute('position', new THREE.Float32BufferAttribute(curbPositions, 3));
   curbGeo.setAttribute('uv', new THREE.Float32BufferAttribute(curbUvs, 2));
@@ -339,15 +314,13 @@ export function buildTrackAndEnvironment(
   curbGeo.computeVertexNormals();
   const curbMat = new THREE.MeshStandardMaterial({
     vertexColors: true,
-    normalMap: curbNormalTex,
-    normalScale: new THREE.Vector2(0.9, 0.9),
-    roughness: 0.68,
-    metalness: 0.05,
+    roughness: 0.65,
+    metalness: 0.02,
   });
   const curbMesh = new THREE.Mesh(curbGeo, curbMat);
   curbMesh.receiveShadow = true;
   group.add(curbMesh);
-  disposables.push(curbGeo, curbNormalTex, curbMat);
+  disposables.push(curbGeo, curbMat);
 
   // 1b. Continuous Metallic Armco Guardrails & Support Posts along Circuit
   const railPositions: number[] = [];
@@ -385,9 +358,9 @@ export function buildTrackAndEnvironment(
   railGeo.computeVertexNormals();
   const isWoodRail = env.id === 'forest' || env.id === 'countryside';
   const railMat = new THREE.MeshStandardMaterial({
-    color: isWoodRail ? 0x8a6542 : 0xb8c4d4,
-    metalness: isWoodRail ? 0.08 : 0.78,
-    roughness: isWoodRail ? 0.85 : 0.34,
+    color: isWoodRail ? 0xa3784f : 0xcbd5e1,
+    metalness: isWoodRail ? 0.05 : 0.35,
+    roughness: isWoodRail ? 0.78 : 0.45,
     side: THREE.DoubleSide,
   });
   const railMesh = new THREE.Mesh(railGeo, railMat);
@@ -1198,11 +1171,7 @@ export function buildTrackAndEnvironment(
   };
   updateFans(0, 0, true);
 
-  // 3. Environment-Specific Realistic 3D Scenery (InstancedMesh + Water Normal Map)
-  const waterNormalTex = createWaterNormalTexture(maxAnisotropy);
-  waterNormalTex.repeat.set(8, 22);
-  disposables.push(waterNormalTex);
-
+  // 3. Environment-Specific Stylized Arcade 3D Scenery
   const addTrees = (
     count: number,
     minOffset: number,
@@ -1211,7 +1180,7 @@ export function buildTrackAndEnvironment(
     style: 'conifer' | 'leafy' = 'conifer'
   ) => {
     const trunkGeo = new THREE.CylinderGeometry(0.18, 0.29, 3.2, 8);
-    const trunkMat = new THREE.MeshStandardMaterial({ color: 0x4e3726, roughness: 0.95 });
+    const trunkMat = new THREE.MeshStandardMaterial({ color: 0x6b472b, roughness: 0.88 });
     const trunks = new THREE.InstancedMesh(trunkGeo, trunkMat, count);
     trunks.castShadow = true;
 
@@ -1219,7 +1188,7 @@ export function buildTrackAndEnvironment(
       const lowerGeo = new THREE.ConeGeometry(2.05, 3.6, 9);
       const midGeo = new THREE.ConeGeometry(1.55, 3.2, 9);
       const upperGeo = new THREE.ConeGeometry(1.05, 2.7, 8);
-      const crownMat = new THREE.MeshStandardMaterial({ color: 0x2d5a27, roughness: 0.88 });
+      const crownMat = new THREE.MeshStandardMaterial({ color: 0x22a34a, roughness: 0.76 });
       const lowerCrowns = new THREE.InstancedMesh(lowerGeo, crownMat, count);
       const midCrowns = new THREE.InstancedMesh(midGeo, crownMat, count);
       const upperCrowns = new THREE.InstancedMesh(upperGeo, crownMat, count);
@@ -1262,9 +1231,9 @@ export function buildTrackAndEnvironment(
         dummy.updateMatrix();
         upperCrowns.setMatrixAt(i, dummy.matrix);
 
-        color.setHSL(0.28 + (Math.random() - 0.5) * 0.05, 0.48, 0.2 + Math.random() * 0.12);
+        color.setHSL(0.31 + (Math.random() - 0.5) * 0.04, 0.62, 0.36 + Math.random() * 0.14);
         lowerCrowns.setColorAt(i, color);
-        color.setHSL(0.28 + (Math.random() - 0.5) * 0.05, 0.5, 0.24 + Math.random() * 0.12);
+        color.setHSL(0.31 + (Math.random() - 0.5) * 0.04, 0.65, 0.41 + Math.random() * 0.14);
         midCrowns.setColorAt(i, color);
         upperCrowns.setColorAt(i, color);
       }
@@ -1284,7 +1253,7 @@ export function buildTrackAndEnvironment(
       disposables.push(trunkGeo, trunkMat, lowerGeo, midGeo, upperGeo, crownMat);
     } else {
       const canopyGeo = new THREE.IcosahedronGeometry(1.78, 1);
-      const crownMat = new THREE.MeshStandardMaterial({ color: 0x387032, roughness: 0.86 });
+      const crownMat = new THREE.MeshStandardMaterial({ color: 0x2ebc54, roughness: 0.74 });
       const crownsA = new THREE.InstancedMesh(canopyGeo, crownMat, count);
       const crownsB = new THREE.InstancedMesh(canopyGeo, crownMat, count);
       const crownsC = new THREE.InstancedMesh(canopyGeo, crownMat, count);
@@ -1327,7 +1296,7 @@ export function buildTrackAndEnvironment(
         dummy.updateMatrix();
         crownsC.setMatrixAt(i, dummy.matrix);
 
-        color.setHSL(0.26 + (Math.random() - 0.5) * 0.06, 0.5, 0.25 + Math.random() * 0.14);
+        color.setHSL(0.3 + (Math.random() - 0.5) * 0.05, 0.64, 0.4 + Math.random() * 0.14);
         crownsA.setColorAt(i, color);
         crownsB.setColorAt(i, color);
         crownsC.setColorAt(i, color);
@@ -1356,9 +1325,9 @@ export function buildTrackAndEnvironment(
     const bTex = createBuildingTexture(1);
     const bMat = new THREE.MeshStandardMaterial({
       map: bTex,
-      roughness: 0.28,
-      metalness: 0.46,
-      envMapIntensity: 1.4,
+      roughness: 0.5,
+      metalness: 0.12,
+      envMapIntensity: 0.65,
     });
     const bInst = new THREE.InstancedMesh(bGeo, bMat, bCount);
     bInst.castShadow = true;
@@ -1478,10 +1447,10 @@ export function buildTrackAndEnvironment(
 
     const barnCount = isF1 ? 30 : 16;
     const barnGeo = new THREE.BoxGeometry(8, 5.5, 11);
-    const barnMat = new THREE.MeshStandardMaterial({ color: 0xa63a2b, roughness: 0.85 });
+    const barnMat = new THREE.MeshStandardMaterial({ color: 0xdc2626, roughness: 0.72 });
     const barnRoofGeo = new THREE.ConeGeometry(7.2, 3.4, 4);
     barnRoofGeo.rotateY(Math.PI / 4);
-    const barnRoofMat = new THREE.MeshStandardMaterial({ color: 0x3b2f2f, roughness: 0.88 });
+    const barnRoofMat = new THREE.MeshStandardMaterial({ color: 0x475569, roughness: 0.78 });
     const barns = new THREE.InstancedMesh(barnGeo, barnMat, barnCount);
     const barnRoofs = new THREE.InstancedMesh(barnRoofGeo, barnRoofMat, barnCount);
     barns.castShadow = true;
@@ -1518,8 +1487,8 @@ export function buildTrackAndEnvironment(
     const standCount = isF1 ? 184 : 96;
     const standGeo = new THREE.BoxGeometry(9, 7.2, 16);
     const roofGeo = new THREE.BoxGeometry(10.6, 0.45, 16.4);
-    const standMat = new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.72, metalness: 0.25 });
-    const roofMat = new THREE.MeshStandardMaterial({ color: 0x94a3b8, roughness: 0.38, metalness: 0.65 });
+    const standMat = new THREE.MeshStandardMaterial({ color: 0x475569, roughness: 0.65, metalness: 0.15 });
+    const roofMat = new THREE.MeshStandardMaterial({ color: 0xcbd5e1, roughness: 0.42, metalness: 0.35 });
     const stands = new THREE.InstancedMesh(standGeo, standMat, standCount);
     const roofs = new THREE.InstancedMesh(roofGeo, roofMat, standCount);
 
@@ -1612,8 +1581,8 @@ export function buildTrackAndEnvironment(
     const mesaCount = isF1 ? 82 : 44;
     const mesaBaseGeo = new THREE.CylinderGeometry(13, 21, 22, 8);
     const mesaTopGeo = new THREE.CylinderGeometry(8.5, 11.5, 10, 8);
-    const mesaBaseMat = new THREE.MeshStandardMaterial({ color: 0xa84c2c, roughness: 0.92, flatShading: true });
-    const mesaTopMat = new THREE.MeshStandardMaterial({ color: 0xc9653b, roughness: 0.88, flatShading: true });
+    const mesaBaseMat = new THREE.MeshStandardMaterial({ color: 0xd96336, roughness: 0.82, flatShading: true });
+    const mesaTopMat = new THREE.MeshStandardMaterial({ color: 0xf27d49, roughness: 0.78, flatShading: true });
     const mesaBases = new THREE.InstancedMesh(mesaBaseGeo, mesaBaseMat, mesaCount);
     const mesaTops = new THREE.InstancedMesh(mesaTopGeo, mesaTopMat, mesaCount);
 
@@ -1648,7 +1617,7 @@ export function buildTrackAndEnvironment(
 
     // Composite Saguaro Cacti (trunk + two arms)
     const cactusCount = isF1 ? 200 : 110;
-    const cactusMat = new THREE.MeshStandardMaterial({ color: 0x3f6e34, roughness: 0.85 });
+    const cactusMat = new THREE.MeshStandardMaterial({ color: 0x2fb350, roughness: 0.75 });
     const cTrunkGeo = new THREE.CapsuleGeometry(0.32, 3.6, 4, 8);
     const cArmGeo = new THREE.CapsuleGeometry(0.22, 1.35, 4, 8);
     const cTrunks = new THREE.InstancedMesh(cTrunkGeo, cactusMat, cactusCount);
@@ -1693,17 +1662,13 @@ export function buildTrackAndEnvironment(
     group.add(cTrunks, cArms);
     disposables.push(cactusMat, cTrunkGeo, cArmGeo);
   } else if (env.id === 'coastal') {
-    // Ocean water strip stretching along the right coastal side with animated wave normals
+    // Clean bright arcade ocean water strip along the right coastal side
     const oceanGeo = new THREE.PlaneGeometry(380, totalLength + 700);
     oceanGeo.rotateX(-Math.PI / 2);
-    const oceanMat = new THREE.MeshPhysicalMaterial({
-      color: 0x0b7aa8,
-      normalMap: waterNormalTex,
-      normalScale: new THREE.Vector2(0.55, 0.55),
-      roughness: 0.12,
-      metalness: 0.18,
-      clearcoat: 0.95,
-      clearcoatRoughness: 0.08,
+    const oceanMat = new THREE.MeshStandardMaterial({
+      color: 0x0ea5e9,
+      roughness: 0.25,
+      metalness: 0.1,
     });
     const oceanMesh = new THREE.Mesh(oceanGeo, oceanMat);
     oceanMesh.position.set(200, -4.5, totalLength * 0.5);
@@ -1713,9 +1678,9 @@ export function buildTrackAndEnvironment(
     // Coastal palm trees (tapered trunks + dual-crossed frond crowns)
     const palmCount = isF1 ? 210 : 115;
     const pTrunkGeo = new THREE.CylinderGeometry(0.16, 0.28, 7.2, 7);
-    const pTrunkMat = new THREE.MeshStandardMaterial({ color: 0x7c5838, roughness: 0.92 });
+    const pTrunkMat = new THREE.MeshStandardMaterial({ color: 0x9a6b44, roughness: 0.84 });
     const pCrownGeo = new THREE.ConeGeometry(2.8, 1.4, 6);
-    const pCrownMat = new THREE.MeshStandardMaterial({ color: 0x2e8540, roughness: 0.82 });
+    const pCrownMat = new THREE.MeshStandardMaterial({ color: 0x22c55e, roughness: 0.74 });
     const pTrunks = new THREE.InstancedMesh(pTrunkGeo, pTrunkMat, palmCount);
     const pCrowns = new THREE.InstancedMesh(pCrownGeo, pCrownMat, palmCount);
     pTrunks.castShadow = true;
@@ -1837,17 +1802,13 @@ export function buildTrackAndEnvironment(
     group.add(sTrunks, sLowers, sSnows);
     disposables.push(sTrunkGeo, sTrunkMat, sLowerGeo, sLowerMat, sSnowGeo, sSnowMat);
   } else if (env.id === 'night') {
-    // Dark reflective harbor bay water on the right with animated capillary wave normals
+    // Bright arcade harbor bay water on the right
     const bayGeo = new THREE.PlaneGeometry(380, totalLength + 700);
     bayGeo.rotateX(-Math.PI / 2);
-    const bayMat = new THREE.MeshPhysicalMaterial({
-      color: 0x09162b,
-      normalMap: waterNormalTex,
-      normalScale: new THREE.Vector2(0.42, 0.42),
-      roughness: 0.08,
-      metalness: 0.48,
-      clearcoat: 1.0,
-      clearcoatRoughness: 0.06,
+    const bayMat = new THREE.MeshStandardMaterial({
+      color: 0x1e3a8a,
+      roughness: 0.22,
+      metalness: 0.22,
     });
     const bayMesh = new THREE.Mesh(bayGeo, bayMat);
     bayMesh.position.set(200, -0.6, totalLength * 0.5);
@@ -1862,10 +1823,10 @@ export function buildTrackAndEnvironment(
       map: nbTex,
       emissive: 0xffffff,
       emissiveMap: nbTex,
-      emissiveIntensity: 0.72,
-      roughness: 0.28,
-      metalness: 0.45,
-      envMapIntensity: 1.4,
+      emissiveIntensity: 0.65,
+      roughness: 0.45,
+      metalness: 0.15,
+      envMapIntensity: 0.65,
     });
     const nbInst = new THREE.InstancedMesh(nbGeo, nbMat, towerCount);
 
@@ -1935,19 +1896,15 @@ export function buildTrackAndEnvironment(
   const darkRubberMat = new THREE.MeshStandardMaterial({ color: 0x18181b, roughness: 0.88, metalness: 0.05 });
   const barrierRedMat = new THREE.MeshStandardMaterial({ color: 0xdc2626, roughness: 0.42, metalness: 0.15 });
   const barrierAmberMat = new THREE.MeshStandardMaterial({ color: 0xf59e0b, roughness: 0.25, metalness: 0.4, emissive: 0x78350f, emissiveIntensity: 0.4 });
-  const puddleWaterMat = new THREE.MeshPhysicalMaterial({
-    color: 0x1e3a5f,
-    normalMap: waterNormalTex,
-    normalScale: new THREE.Vector2(0.28, 0.28),
-    roughness: 0.06,
-    metalness: 0.38,
-    clearcoat: 1.0,
-    clearcoatRoughness: 0.04,
+  const puddleWaterMat = new THREE.MeshStandardMaterial({
+    color: 0x38bdf8,
+    roughness: 0.2,
+    metalness: 0.12,
   });
-  const rockMat = new THREE.MeshStandardMaterial({ color: 0x64748b, roughness: 0.92, flatShading: true });
-  const barkMat = new THREE.MeshStandardMaterial({ color: 0x5c3d28, roughness: 0.95 });
-  const logCoreMat = new THREE.MeshStandardMaterial({ color: 0xd6b07c, roughness: 0.82 });
-  const rampDeckMat = new THREE.MeshStandardMaterial({ color: 0xeab308, roughness: 0.45, metalness: 0.3 });
+  const rockMat = new THREE.MeshStandardMaterial({ color: 0x7c8aa0, roughness: 0.85, flatShading: true });
+  const barkMat = new THREE.MeshStandardMaterial({ color: 0x7a5236, roughness: 0.88 });
+  const logCoreMat = new THREE.MeshStandardMaterial({ color: 0xe6c38c, roughness: 0.76 });
+  const rampDeckMat = new THREE.MeshStandardMaterial({ color: 0xfacc15, roughness: 0.4, metalness: 0.15 });
 
   const coneBaseGeo = new THREE.CylinderGeometry(0.26, 0.28, 0.06, 8);
   const coneBodyGeo = new THREE.ConeGeometry(0.2, 0.72, 12);
@@ -2256,9 +2213,8 @@ export function buildTrackAndEnvironment(
         startLightMats[i].emissiveIntensity = isLit ? 3.8 : 0.08;
       }
     },
-    updateEnvironment(dt: number) {
-      waterNormalTex.offset.x = (waterNormalTex.offset.x + dt * 0.032) % 1;
-      waterNormalTex.offset.y = (waterNormalTex.offset.y + dt * 0.018) % 1;
+    updateEnvironment(_dt: number) {
+      // Stylized clean water uses static arcade material without capillary wave scrolling
     },
     updateFans(elapsedSeconds: number, playerDistanceMeters: number, player2DistanceMeters?: number) {
       updateFans(elapsedSeconds, playerDistanceMeters, false, player2DistanceMeters);
