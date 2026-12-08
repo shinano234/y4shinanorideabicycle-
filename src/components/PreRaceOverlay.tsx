@@ -21,6 +21,7 @@ interface PreRaceOverlayProps {
   selectedGrade: ScienceGrade;
   selectedDifficulty: QuizDifficulty;
   isBayernLocked: boolean;
+  winCount?: number;
   onSelectPlayerMode?: (mode: PlayerMode) => void;
   onSelectGrade: (grade: ScienceGrade) => void;
   onSelectDifficulty: (difficulty: QuizDifficulty) => void;
@@ -85,6 +86,7 @@ export const PreRaceOverlay: React.FC<PreRaceOverlayProps> = ({
   selectedGrade,
   selectedDifficulty,
   isBayernLocked,
+  winCount = 0,
   onSelectPlayerMode,
   onSelectGrade,
   onSelectDifficulty,
@@ -268,7 +270,7 @@ export const PreRaceOverlay: React.FC<PreRaceOverlayProps> = ({
             <p className="mt-2 flex items-start gap-2 text-xs leading-relaxed text-amber-200">
               <Trophy className="mt-0.5 h-3.5 w-3.5 shrink-0 text-amber-400" />
               <span>
-                Finish 1st place across the line to unlock FC Bayern Munich.
+                Win 3 races in 1st place to unlock FC Bayern Munich ({Math.min(winCount, 3)}/3 wins).
               </span>
             </p>
           )}

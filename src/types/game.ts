@@ -1,5 +1,6 @@
 export type GameMode = 'cycling' | 'f1';
 export type PlayerMode = '1p' | '2p';
+export type GraphicsQuality = '4k' | 'high' | 'standard';
 
 export type ScreenState =
   | 'menu'
@@ -211,6 +212,8 @@ export interface RaceSummary {
   environment: EnvironmentConfig;
   rating: 'S' | 'A' | 'B' | 'C';
   ratingTitle: string;
+  winCount?: number;
+  winsRequiredForBayern?: number;
   unlockedClub?: FootballClub | null;
   winnerSlot?: 1 | 2 | 'tie';
   p2Stats?: {

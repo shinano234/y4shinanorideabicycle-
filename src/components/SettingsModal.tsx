@@ -1,20 +1,34 @@
 import React from 'react';
-import { ArrowLeft, Bot, Music, Users, Volume2, VolumeX } from 'lucide-react';
-import { AudioSettings, PlayerMode } from '../types/game';
+import { ArrowLeft, Bot, Monitor, Music, Users, Volume2, VolumeX } from 'lucide-react';
+import { AudioSettings, GraphicsQuality, PlayerMode } from '../types/game';
 
 interface SettingsModalProps {
   settings: AudioSettings;
   playerMode: PlayerMode;
+  graphicsQuality: GraphicsQuality;
   onChange: (next: AudioSettings) => void;
   onPlayerModeChange: (mode: PlayerMode) => void;
+  onGraphicsQualityChange: (quality: GraphicsQuality) => void;
   onClose: () => void;
 }
+
+const QUALITY_OPTIONS: {
+  id: GraphicsQuality;
+  label: string;
+  sublabel: string;
+}[] = [
+  { id: '4k', label: '4K UHD', sublabel: '2160p · 4K Shadows' },
+  { id: 'high', label: 'High', sublabel: 'HiDPI · 2K Shadows' },
+  { id: 'standard', label: 'Performance', sublabel: '1× · Fast FPS' },
+];
 
 export const SettingsModal: React.FC<SettingsModalProps> = ({
   settings,
   playerMode,
+  graphicsQuality,
   onChange,
   onPlayerModeChange,
+  onGraphicsQualityChange,
   onClose,
 }) => {
   const is2P = playerMode === '2p';
@@ -43,6 +57,44 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
         </div>
 
         <div className="custom-scroll max-h-[82vh] space-y-4 overflow-y-auto p-5">
+          {/* Graphics Quality Setting (4K UHD / High / Performance) */}
+          <div className="rounded-xl border border-white/10 bg-slate-950/70 p-4">
+            <div className="mb-2.5 flex items-center justify-between gap-2">
+              <span className="flex items-center gap-2 text-sm font-bold text-white">
+                <Monitor className="h-4 w-4 text-sky-400" />
+                Graphics Quality
+              </span>
+              <span className="text-xs font-semibold text-sky-400">
+                {graphicsQuality === '4k'
+                  ? '3840×2160 Supersampled'
+                  : graphicsQuality === 'high'
+                    ? 'Native HiDPI'
+                    : 'Fast Frame Rate'}
+              </span>
+            </div>
+
+            <div className="grid grid-cols-3 gap-2">
+              {QUALITY_OPTIONS.map((opt) => {
+                const active = graphicsQuality === opt.id;
+                return (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    onClick={() => onGraphicsQualityChange(opt.id)}
+                    className={`flex flex-col items-start gap-0.5 rounded-xl border px-3 py-2.5 text-left transition-colors ${
+                      active
+                        ? 'border-sky-400 bg-sky-500/15 text-white'
+                        : 'border-white/10 bg-slate-900 text-slate-300 hover:border-white/25 hover:text-white'
+                    }`}
+                  >
+                    <span className="text-xs font-bold whitespace-nowrap">{opt.label}</span>
+                    <span className="text-[10px] text-slate-400">{opt.sublabel}</span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
           {/* Race Players Setting: 1P vs AI vs 2P Human vs Human (No AI) */}
           <div className="rounded-xl border border-white/10 bg-slate-950/70 p-4">
             <div className="mb-2.5 flex items-center justify-between gap-2">

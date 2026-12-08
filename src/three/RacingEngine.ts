@@ -1,10 +1,15 @@
 import * as THREE from 'three';
+import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
+import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
+import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import {
   CyclistCustomization,
   EnvironmentConfig,
   FootballClub,
   FrameStyle,
   GameMode,
+  GraphicsQuality,
   InputState,
   ObstacleAlertType,
   PlayerMode,
@@ -241,6 +246,10 @@ export class RacingEngine {
   private hemiLight: THREE.HemisphereLight;
   private rimLight: THREE.DirectionalLight;
   private envMapTexture: THREE.Texture | null = null;
+  private composer: EffectComposer | null = null;
+  private renderPass: RenderPass | null = null;
+  private bloomPass: UnrealBloomPass | null = null;
+  private outputPass: OutputPass | null = null;
 
   private viewWidth = 1280;
   private viewHeight = 720;
@@ -261,6 +270,7 @@ export class RacingEngine {
   // Simulation state
   private gameMode: GameMode = 'cycling';
   private playerMode: PlayerMode = '1p';
+  private graphicsQuality: GraphicsQuality = '4k';
   private showcaseFocus: 1 | 2 = 1;
   private mode: EngineMode = 'showcase';
   private showcaseOrbitAngle = 0.55;
@@ -278,12 +288,14 @@ export class RacingEngine {
     initialClub: FootballClub,
     callbacks: RacingEngineCallbacks,
     initialCustom2?: CyclistCustomization,
-    initialClub2?: FootballClub
+    initialClub2?: FootballClub,
+    initialGraphicsQuality: GraphicsQuality = '4k'
   ) {
     this.container = container;
     this.baseEnv = initialEnv;
     this.currentEnv = initialEnv;
     this.callbacks = callbacks;
+    this.graphicsQuality = initialGraphicsQuality;
 
     this.isSoftwareGl = (() => {
       try {
@@ -308,7 +320,7 @@ export class RacingEngine {
       powerPreference: 'high-performance',
     });
     this.renderer.setSize(this.viewWidth, this.viewHeight);
-    this.renderer.setPixelRatio(this.isSoftwareGl ? 1 : Math.min(window.devicePixelRatio, 2));
+    this.renderer.setPixelRatio(this.getEffectivePixelRatio());
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     this.renderer.toneMappingExposure = 1.08;
@@ -333,7 +345,8 @@ export class RacingEngine {
     this.sunLight = new THREE.DirectionalLight(initialEnv.sunColor, initialEnv.sunIntensity);
     this.sunLight.position.set(28, 42, -22);
     this.sunLight.castShadow = !this.isSoftwareGl;
-    this.sunLight.shadow.mapSize.set(this.isSoftwareGl ? 1024 : 2048, this.isSoftwareGl ? 1024 : 2048);
+    const initialShadowSize = this.getEffectiveShadowMapSize();
+    this.sunLight.shadow.mapSize.set(initialShadowSize, initialShadowSize);
     this.sunLight.shadow.camera.near = 2;
     this.sunLight.shadow.camera.far = 115;
     const d = 14;
@@ -341,7 +354,7 @@ export class RacingEngine {
     this.sunLight.shadow.camera.right = d;
     this.sunLight.shadow.camera.top = d;
     this.sunLight.shadow.camera.bottom = -d;
-    this.sunLight.shadow.radius = 2.5;
+    this.sunLight.shadow.radius = 2.2;
     this.sunLight.shadow.bias = -0.0005;
     this.sunLight.shadow.normalBias = 0.02;
     this.scene.add(this.sunLight);
@@ -386,6 +399,25 @@ export class RacingEngine {
     this.syncCameraAspects();
 
     if (!this.isSoftwareGl) {
+      const initialDpr = this.getEffectivePixelRatio();
+      const renderTarget = new THREE.WebGLRenderTarget(this.viewWidth, this.viewHeight, {
+        type: THREE.HalfFloatType,
+        samples: 4,
+      });
+      this.composer = new EffectComposer(this.renderer, renderTarget);
+      this.composer.setPixelRatio(initialDpr);
+      this.composer.setSize(this.viewWidth, this.viewHeight);
+      this.renderPass = new RenderPass(this.scene, this.players[0].camera);
+      this.bloomPass = new UnrealBloomPass(
+        new THREE.Vector2(this.viewWidth, this.viewHeight),
+        this.graphicsQuality === '4k' ? 0.2 : 0.22,
+        this.graphicsQuality === '4k' ? 0.38 : 0.42,
+        0.94
+      );
+      this.outputPass = new OutputPass();
+      this.composer.addPass(this.renderPass);
+      this.composer.addPass(this.bloomPass);
+      this.composer.addPass(this.outputPass);
       this.renderer.compile(this.scene, this.players[0].camera);
     }
 
@@ -613,13 +645,75 @@ export class RacingEngine {
     e.preventDefault();
   };
 
+  private getEffectivePixelRatio(): number {
+    if (this.isSoftwareGl) return 1;
+    const baseHiDpi = Math.min(window.devicePixelRatio || 1, 2);
+    if (this.graphicsQuality === 'standard') {
+      return 1;
+    }
+    if (this.graphicsQuality === 'high') {
+      return baseHiDpi;
+    }
+    // True 4K UHD supersampling (targets 3840x2160 within GPU texture/renderbuffer limits)
+    const maxTex = this.renderer.capabilities.maxTextureSize || 4096;
+    const gl = this.renderer.getContext();
+    const maxRb = (gl?.getParameter(gl.MAX_RENDERBUFFER_SIZE) as number) || maxTex;
+    const safeMaxDim = Math.min(maxTex, maxRb, 4096);
+    const areaScale = Math.sqrt((3840 * 2160) / Math.max(this.viewWidth * this.viewHeight, 1));
+    const maxAllowedRatio = Math.max(1, safeMaxDim / Math.max(this.viewWidth, this.viewHeight, 1));
+    const ratio4k = Math.min(3.5, Math.max(baseHiDpi, areaScale), maxAllowedRatio);
+    return Math.round(ratio4k * 20) / 20;
+  }
+
+  private getEffectiveShadowMapSize(): number {
+    if (this.isSoftwareGl) return 1024;
+    const maxTex = this.renderer.capabilities.maxTextureSize || 2048;
+    if (this.graphicsQuality === '4k') {
+      return Math.min(4096, maxTex);
+    }
+    if (this.graphicsQuality === 'high') {
+      return Math.min(2048, maxTex);
+    }
+    return 1024;
+  }
+
+  private applyGraphicsSettings(): void {
+    const dpr = this.getEffectivePixelRatio();
+    this.renderer.setSize(this.viewWidth, this.viewHeight);
+    this.renderer.setPixelRatio(dpr);
+    if (this.composer) {
+      this.composer.setPixelRatio(dpr);
+      this.composer.setSize(this.viewWidth, this.viewHeight);
+    }
+    if (this.bloomPass) {
+      this.bloomPass.resolution.set(this.viewWidth, this.viewHeight);
+      this.bloomPass.strength = this.graphicsQuality === '4k' ? 0.2 : 0.22;
+      this.bloomPass.radius = this.graphicsQuality === '4k' ? 0.38 : 0.42;
+    }
+
+    const shadowSize = this.getEffectiveShadowMapSize();
+    if (this.sunLight.shadow.mapSize.x !== shadowSize) {
+      this.sunLight.shadow.mapSize.set(shadowSize, shadowSize);
+      if (this.sunLight.shadow.map) {
+        this.sunLight.shadow.map.dispose();
+        this.sunLight.shadow.map = null;
+      }
+      this.sunLight.shadow.needsUpdate = true;
+    }
+  }
+
+  public setGraphicsQuality(quality: GraphicsQuality): void {
+    if (this.graphicsQuality === quality) return;
+    this.graphicsQuality = quality;
+    this.applyGraphicsSettings();
+  }
+
   private handleResize = () => {
     if (this.destroyed) return;
     this.viewWidth = Math.max(this.container.clientWidth, 320);
     this.viewHeight = Math.max(this.container.clientHeight, 240);
     this.syncCameraAspects();
-    this.renderer.setSize(this.viewWidth, this.viewHeight);
-    this.renderer.setPixelRatio(this.isSoftwareGl ? 1 : Math.min(window.devicePixelRatio, 2));
+    this.applyGraphicsSettings();
   };
 
   private rebuildBiomeEnvironmentMap(env: EnvironmentConfig): void {
@@ -654,17 +748,25 @@ export class RacingEngine {
     const dome = new THREE.Mesh(sphereGeo, domeMat);
     envScene.add(dome);
 
-    const sunGeo = new THREE.SphereGeometry(1.7, 12, 10);
+    const sunGeo = new THREE.SphereGeometry(1.65, 14, 12);
     const sunColor = new THREE.Color(env.sunColor).multiplyScalar(
-      env.id === 'night' ? 1.4 : 2.6
+      env.id === 'night' ? 1.8 : 3.4
     );
     const sunMat = new THREE.MeshBasicMaterial({ color: sunColor });
     const sunDisc = new THREE.Mesh(sunGeo, sunMat);
     sunDisc.position.set(28, 42, -22).normalize().multiplyScalar(10);
     envScene.add(sunDisc);
 
+    // Subtle cool sky fill bounce on opposite horizon for natural metallic edge highlights
+    const fillGeo = new THREE.SphereGeometry(2.2, 10, 8);
+    const fillCol = new THREE.Color(env.hemiSkyColor).multiplyScalar(1.35);
+    const fillMat = new THREE.MeshBasicMaterial({ color: fillCol });
+    const fillDisc = new THREE.Mesh(fillGeo, fillMat);
+    fillDisc.position.set(-18, 12, 25).normalize().multiplyScalar(10);
+    envScene.add(fillDisc);
+
     const prevEnvMap = this.envMapTexture;
-    this.envMapTexture = pmrem.fromScene(envScene, 0.04).texture;
+    this.envMapTexture = pmrem.fromScene(envScene, 0.035).texture;
     this.scene.environment = this.envMapTexture;
     if (prevEnvMap) {
       prevEnvMap.dispose();
@@ -674,6 +776,8 @@ export class RacingEngine {
     domeMat.dispose();
     sunGeo.dispose();
     sunMat.dispose();
+    fillGeo.dispose();
+    fillMat.dispose();
     pmrem.dispose();
   }
 
@@ -724,9 +828,10 @@ export class RacingEngine {
     club: FootballClub,
     raceNumber: string
   ): BikeAndCyclistRig {
+    const maxAniso = this.renderer.capabilities.getMaxAnisotropy();
     return this.gameMode === 'f1'
-      ? buildF1Car(custom, club, raceNumber)
-      : buildBikeAndCyclist(custom, club, raceNumber);
+      ? buildF1Car(custom, club, raceNumber, maxAniso)
+      : buildBikeAndCyclist(custom, club, raceNumber, maxAniso);
   }
 
   public setPlayerMode(nextPlayerMode: PlayerMode): void {
@@ -1311,9 +1416,18 @@ export class RacingEngine {
     this.track.sampleAtProgress(t, _pos, _tan);
     _right.crossVectors(_up, _tan).normalize();
 
+    const isF1 = this.gameMode === 'f1';
+    const onKerb =
+      this.mode === 'racing' &&
+      p.verticalY <= 0.02 &&
+      p.speedMps > 5 &&
+      Math.abs(p.lateralOffset) > this.track.roadHalfWidth - (isF1 ? 1.05 : 0.65);
+
     const roadVibration =
       this.mode === 'racing' && p.verticalY <= 0.01 && p.speedMps > 4
-        ? Math.sin(p.distanceMeters * 6.5) * Math.min(p.speedMps / 25, 1) * 0.004
+        ? Math.sin(p.distanceMeters * (onKerb ? 18.0 : 6.5)) *
+          Math.min(p.speedMps / 25, 1) *
+          (onKerb ? 0.014 : 0.004)
         : 0;
 
     p.rig.root.position.set(
@@ -1346,7 +1460,6 @@ export class RacingEngine {
     const slopePitch = -Math.asin(THREE.MathUtils.clamp(_tan.y, -0.5, 0.5)) + airPitch;
     p.rig.root.rotation.set(slopePitch, headingYaw, crashRoll, 'YXZ');
 
-    const isF1 = this.gameMode === 'f1';
     if (p.headLight.visible) {
       p.headLight.position.set(
         p.rig.root.position.x + _tan.x * (isF1 ? 1.85 : 0.72),
@@ -1588,13 +1701,15 @@ export class RacingEngine {
         p.lateralVel = THREE.MathUtils.damp(p.lateralVel, targetLatVel, isF1 ? 9 : 11, dt);
         p.lateralOffset += p.lateralVel * dt;
 
-        // Speed & braking particle trails
+        // Speed, braking, titanium floor sparks, kerb dust & hard-corner tire scrub trails
         p.fxTrailAccum += dt;
         if (p.fxTrailAccum >= 0.045 && p.verticalY <= 0.15) {
           p.fxTrailAccum = 0;
           const rx = p.rig.root.position.x;
           const ry = p.rig.root.position.y;
           const rz = p.rig.root.position.z;
+          const onKerbEdge = Math.abs(p.lateralOffset) > this.track.roadHalfWidth - (isF1 ? 1.05 : 0.65);
+
           if (p.input.brake && p.speedMps > (isF1 ? 18 : 6)) {
             this.effects.spawnPuff(
               rx - _tan.x * (isF1 ? 1.3 : 0.6) + (Math.random() - 0.5) * 0.5,
@@ -1608,20 +1723,42 @@ export class RacingEngine {
               1.35,
               0.42
             );
-          } else if (isBoosted) {
-            if (isF1 && Math.random() < 0.72) {
+          } else if (
+            Math.abs(p.steerAngle) > 0.36 &&
+            p.speedMps > (isF1 ? 45 : 11) &&
+            Math.random() < 0.65
+          ) {
+            this.effects.spawnPuff(
+              rx - _tan.x * (isF1 ? 1.25 : 0.55) + (Math.random() - 0.5) * 0.45,
+              ry + 0.12,
+              rz - _tan.z * (isF1 ? 1.25 : 0.55) + (Math.random() - 0.5) * 0.45,
+              -_tan.x * 1.5 + (Math.random() - 0.5) * 1.2,
+              0.5 + Math.random() * 0.8,
+              -_tan.z * 1.5 + (Math.random() - 0.5) * 1.2,
+              onKerbEdge ? 0xd6cfc2 : 0xcbd5e1,
+              0.24,
+              0.95,
+              0.28
+            );
+          }
+
+          if (isF1 && ((p.speedMps > 76 && (onKerbEdge || p.landingDip > 0.015 || Math.random() < 0.28)) || isBoosted)) {
+            if (Math.random() < (isBoosted ? 0.72 : 0.55)) {
               this.effects.spawnSpark(
                 rx - _tan.x * 1.5 + (Math.random() - 0.5) * 0.45,
-                ry + 0.12,
+                ry + 0.11,
                 rz - _tan.z * 1.5 + (Math.random() - 0.5) * 0.45,
                 -_tan.x * (8 + Math.random() * 8) + (Math.random() - 0.5) * 2.5,
-                1.2 + Math.random() * 2.4,
+                1.1 + Math.random() * 2.2,
                 -_tan.z * (8 + Math.random() * 8) + (Math.random() - 0.5) * 2.5,
                 Math.random() < 0.5 ? 0xfef08a : 0xf97316,
                 0.28,
                 0.95
               );
             }
+          }
+
+          if (isBoosted) {
             this.effects.spawnSpark(
               rx - _tan.x * (isF1 ? 1.7 : 0.75),
               ry + (isF1 ? 0.36 : 0.55),
@@ -2420,13 +2557,23 @@ export class RacingEngine {
       const amp = p.shakeIntensity * Math.min(1, decay);
       cam.position.x += (Math.random() - 0.5) * amp;
       cam.position.y += (Math.random() - 0.5) * amp;
+    } else if (
+      this.mode === 'racing' &&
+      this.track &&
+      p.verticalY <= 0.02 &&
+      p.speedMps > 12 &&
+      Math.abs(p.lateralOffset) > this.track.roadHalfWidth - (isF1 ? 1.05 : 0.65)
+    ) {
+      // Subtle kerb rumble vibration on chase camera
+      cam.position.y += Math.sin(p.distanceMeters * 22) * 0.018;
     }
 
-    const lookAhead = isF1 ? 6.2 : 3.8;
+    const lookAhead = isF1 ? 6.4 : 3.9;
+    const apexShift = p.steerAngle * (isF1 ? 1.35 : 0.75);
     _lookTarget.set(
-      bikePos.x + sinY * lookAhead,
+      bikePos.x + sinY * lookAhead + cosY * apexShift,
       bikePos.y + (isF1 ? 0.72 : 1.05),
-      bikePos.z + cosY * lookAhead
+      bikePos.z + cosY * lookAhead - sinY * apexShift
     );
     cam.lookAt(_lookTarget);
     cam.rotateZ(p.leanAngle * (isF1 ? 0.08 : 0.14));
@@ -2501,7 +2648,12 @@ export class RacingEngine {
       p2.tagSprite.visible = false;
       this.renderer.setScissorTest(false);
       this.renderer.setViewport(0, 0, this.viewWidth, this.viewHeight);
-      this.renderer.render(this.scene, p1.camera);
+      if (this.composer && this.renderPass) {
+        this.renderPass.camera = p1.camera;
+        this.composer.render();
+      } else {
+        this.renderer.render(this.scene, p1.camera);
+      }
     }
   }
 
@@ -2709,6 +2861,9 @@ export class RacingEngine {
     }
     this.effects.dispose();
     this.envMapTexture?.dispose();
+    this.bloomPass?.dispose();
+    this.outputPass?.dispose();
+    this.composer?.dispose();
     this.renderer.dispose();
 
     if (this.renderer.domElement.parentElement === this.container) {

@@ -182,8 +182,10 @@ export const HowToPlayModal: React.FC<HowToPlayModalProps> = ({ gameMode, onClos
             </h3>
             <p className="mt-1.5 text-xs leading-relaxed text-slate-300">
               In 1-Player mode you race against 4 rival {isF1 ? 'F1 drivers' : 'club cyclists'}!{' '}
-              In 2-Player (No AI) mode it is purely Player 1 vs Player 2! Tuck closely behind the
-              leader to catch their aerodynamic slipstream tow for extra cruising speed!
+              Win 3 first-place races in 1-Player mode to unlock{' '}
+              <strong className="text-amber-300">FC Bayern Munich</strong>! In 2-Player (No AI)
+              mode it is purely Player 1 vs Player 2! Tuck closely behind the leader to catch their
+              aerodynamic slipstream tow for extra cruising speed!
             </p>
           </div>
         </div>

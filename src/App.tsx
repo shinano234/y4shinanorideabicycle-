@@ -24,6 +24,7 @@ import {
   EnvironmentConfig,
   FootballClub,
   GameMode,
+  GraphicsQuality,
   InputState,
   PlayerMode,
   QuizDifficulty,
@@ -41,6 +42,9 @@ const DEFAULT_F1_TEAM = FOOTBALL_CLUBS.find((c) => c.id === 'f1-mercedes') ?? DE
 const DEFAULT_F1_TEAM_P2 = FOOTBALL_CLUBS.find((c) => c.id === 'f1-ferrari') ?? DEFAULT_CLUB_P2;
 const DEFAULT_ENV = ENVIRONMENTS[0];
 const UNLOCKED_CLUBS_STORAGE_KEY = 'y4_shinano_unlocked_clubs';
+const WIN_COUNT_STORAGE_KEY = 'y4_shinano_win_count';
+const GRAPHICS_QUALITY_STORAGE_KEY = 'y4_shinano_graphics_quality';
+const WINS_FOR_BAYERN = 3;
 
 const INITIAL_TELEMETRY: RaceTelemetry = {
   playerMode: '1p',
@@ -133,6 +137,19 @@ export default function App() {
     muted: false,
   });
 
+  const [graphicsQuality, setGraphicsQuality] = useState<GraphicsQuality>(() => {
+    if (typeof window === 'undefined') return '4k';
+    try {
+      const saved = window.localStorage.getItem(GRAPHICS_QUALITY_STORAGE_KEY);
+      if (saved === '4k' || saved === 'high' || saved === 'standard') {
+        return saved;
+      }
+    } catch {
+      // Ignore storage access errors
+    }
+    return '4k';
+  });
+
   const [telemetry, setTelemetry] = useState<RaceTelemetry>(INITIAL_TELEMETRY);
   const [quiz, setQuiz] = useState<ActiveQuizState | null>(null);
   const [quizP2, setQuizP2] = useState<ActiveQuizState | null>(null);
@@ -141,11 +158,38 @@ export default function App() {
     if (typeof window === 'undefined') return [];
     try {
       const raw = window.localStorage.getItem(UNLOCKED_CLUBS_STORAGE_KEY);
-      if (!raw) return [];
-      const parsed = JSON.parse(raw);
-      return Array.isArray(parsed) ? parsed.filter((x): x is string => typeof x === 'string') : [];
+      const rawWins = window.localStorage.getItem(WIN_COUNT_STORAGE_KEY);
+      const parsedWins = rawWins ? Number.parseInt(rawWins, 10) : 0;
+      const validWins = Number.isFinite(parsedWins) && parsedWins >= 0 ? parsedWins : 0;
+      const parsed = raw ? JSON.parse(raw) : [];
+      const list = Array.isArray(parsed)
+        ? parsed.filter((x): x is string => typeof x === 'string')
+        : [];
+      // Only treat bayern-munich as unlocked if 3 wins were actually earned (unless legacy winCount unset -> keep backward compatibility only when >= 3 or already explicitly set)
+      if (rawWins !== null && validWins < WINS_FOR_BAYERN) {
+        return list.filter((id) => id !== 'bayern-munich');
+      }
+      return list;
     } catch {
       return [];
+    }
+  });
+  const [winCount, setWinCount] = useState<number>(() => {
+    if (typeof window === 'undefined') return 0;
+    try {
+      const rawWins = window.localStorage.getItem(WIN_COUNT_STORAGE_KEY);
+      if (rawWins !== null) {
+        const parsedWins = Number.parseInt(rawWins, 10);
+        if (Number.isFinite(parsedWins) && parsedWins >= 0) return parsedWins;
+      }
+      const rawUnlocked = window.localStorage.getItem(UNLOCKED_CLUBS_STORAGE_KEY);
+      const parsed = rawUnlocked ? JSON.parse(rawUnlocked) : [];
+      if (Array.isArray(parsed) && parsed.includes('bayern-munich')) {
+        return WINS_FOR_BAYERN;
+      }
+      return 0;
+    } catch {
+      return 0;
     }
   });
   const [showTouchControls, setShowTouchControls] = useState<boolean>(() => {
@@ -172,6 +216,8 @@ export default function App() {
   customP2Ref.current = customizationP2;
   const unlockedClubIdsRef = useRef(unlockedClubIds);
   unlockedClubIdsRef.current = unlockedClubIds;
+  const winCountRef = useRef(winCount);
+  winCountRef.current = winCount;
   const envRef = useRef(selectedEnv);
   envRef.current = selectedEnv;
   const quizRef = useRef<ActiveQuizState | null>(quiz);
@@ -332,18 +378,30 @@ export default function App() {
 
       const activePlayerMode = playerModeRef.current;
       let unlockedClub: FootballClub | null = null;
+      let nextWinCount = winCountRef.current;
       if (activePlayerMode === '1p' && completed && position === 1) {
-        const rewardClub = FOOTBALL_CLUBS.find((c) => c.id === 'bayern-munich');
-        if (rewardClub && !unlockedClubIdsRef.current.includes(rewardClub.id)) {
-          const nextUnlocked = [...unlockedClubIdsRef.current, rewardClub.id];
-          unlockedClubIdsRef.current = nextUnlocked;
-          setUnlockedClubIds(nextUnlocked);
-          try {
-            window.localStorage.setItem(UNLOCKED_CLUBS_STORAGE_KEY, JSON.stringify(nextUnlocked));
-          } catch {
-            // Ignore storage errors in restricted contexts
+        nextWinCount = winCountRef.current + 1;
+        winCountRef.current = nextWinCount;
+        setWinCount(nextWinCount);
+        try {
+          window.localStorage.setItem(WIN_COUNT_STORAGE_KEY, String(nextWinCount));
+        } catch {
+          // Ignore storage errors in restricted contexts
+        }
+
+        if (nextWinCount >= WINS_FOR_BAYERN) {
+          const rewardClub = FOOTBALL_CLUBS.find((c) => c.id === 'bayern-munich');
+          if (rewardClub && !unlockedClubIdsRef.current.includes(rewardClub.id)) {
+            const nextUnlocked = [...unlockedClubIdsRef.current, rewardClub.id];
+            unlockedClubIdsRef.current = nextUnlocked;
+            setUnlockedClubIds(nextUnlocked);
+            try {
+              window.localStorage.setItem(UNLOCKED_CLUBS_STORAGE_KEY, JSON.stringify(nextUnlocked));
+            } catch {
+              // Ignore storage errors in restricted contexts
+            }
+            unlockedClub = rewardClub;
           }
-          unlockedClub = rewardClub;
         }
       }
 
@@ -380,6 +438,8 @@ export default function App() {
         environment: envRef.current,
         rating,
         ratingTitle,
+        winCount: nextWinCount,
+        winsRequiredForBayern: WINS_FOR_BAYERN,
         unlockedClub,
         winnerSlot,
         p2Stats:
@@ -438,7 +498,8 @@ export default function App() {
         onFinish: handleFinish,
       },
       customizationP2,
-      selectedClubP2
+      selectedClubP2,
+      graphicsQuality
     );
     engineRef.current = engine;
 
@@ -471,6 +532,16 @@ export default function App() {
   useEffect(() => {
     soundEngine.updateSettings(audioSettings);
   }, [audioSettings]);
+
+  // Sync & persist 4K / High / Performance graphics quality
+  useEffect(() => {
+    engineRef.current?.setGraphicsQuality(graphicsQuality);
+    try {
+      window.localStorage.setItem(GRAPHICS_QUALITY_STORAGE_KEY, graphicsQuality);
+    } catch {
+      // Ignore storage errors
+    }
+  }, [graphicsQuality]);
 
   const handleAnswerForSlot = useCallback((slot: 1 | 2, optionIndex: number) => {
     const active = slot === 1 ? quizRef.current : quizP2Ref.current;
@@ -1156,6 +1227,7 @@ export default function App() {
           }}
           selectedClub={playerMode === '2p' && activeEditSlot === 2 ? selectedClubP2 : selectedClub}
           unlockedClubIds={unlockedClubIds}
+          winCount={winCount}
           onSelectClub={handleSelectClubForActiveSlot}
           onClose={() => {
             soundEngine.playClick();
@@ -1212,13 +1284,18 @@ export default function App() {
         />
       )}
 
-      {/* Game & Audio Settings (includes 2P No AI setting) */}
+      {/* Game & Audio Settings (includes 4K Graphics & 2P No AI setting) */}
       {screen === 'settings' && (
         <SettingsModal
           settings={audioSettings}
           playerMode={playerMode}
+          graphicsQuality={graphicsQuality}
           onChange={setAudioSettings}
           onPlayerModeChange={handleSelectPlayerMode}
+          onGraphicsQualityChange={(nextQuality) => {
+            soundEngine.playClick();
+            setGraphicsQuality(nextQuality);
+          }}
           onClose={() => {
             soundEngine.playClick();
             setScreen('menu');
@@ -1237,6 +1314,7 @@ export default function App() {
           selectedGrade={selectedGrade}
           selectedDifficulty={selectedDifficulty}
           isBayernLocked={!unlockedClubIds.includes('bayern-munich')}
+          winCount={winCount}
           onSelectPlayerMode={handleSelectPlayerMode}
           onSelectGrade={handleSelectGrade}
           onSelectDifficulty={handleSelectDifficulty}

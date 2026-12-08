@@ -2,9 +2,15 @@ import * as THREE from 'three';
 import { CyclistCustomization, FootballClub } from '../types/game';
 import { BikeAndCyclistRig, getTireCompoundColor, getVisorAppearance } from './BikeAndCyclistBuilder';
 import {
+  createBrakeDiscTexture,
+  createCarbonWeaveNormalTexture,
   createCarbonWeaveTexture,
   createContactShadowTexture,
+  createF1DashTexture,
+  createFabricNormalTexture,
   createJerseyTexture,
+  createTireNormalTexture,
+  createTireRoughnessTexture,
 } from './textures';
 
 function createF1ChassisProfileGeometry(): THREE.ExtrudeGeometry {
@@ -28,8 +34,8 @@ function createF1ChassisProfileGeometry(): THREE.ExtrudeGeometry {
     bevelEnabled: true,
     bevelThickness: 0.045,
     bevelSize: 0.035,
-    bevelSegments: 4,
-    curveSegments: 14,
+    bevelSegments: 5,
+    curveSegments: 20,
   });
   // Extrusion is along +Z, profile X is car Z, profile Y is car Y.
   // Rotate -90 deg around Y so profile +X maps to +Z (forward), and center width along X.
@@ -53,8 +59,8 @@ function createF1SidepodGeometry(): THREE.ExtrudeGeometry {
     bevelEnabled: true,
     bevelThickness: 0.035,
     bevelSize: 0.025,
-    bevelSegments: 3,
-    curveSegments: 12,
+    bevelSegments: 4,
+    curveSegments: 16,
   });
   geo.translate(0, 0, -0.155);
   geo.rotateY(-Math.PI / 2);
@@ -75,7 +81,7 @@ function createF1Wheel(
   const wheel = new THREE.Group();
 
   // Wide slick F1 tire carcass
-  const tireGeo = new THREE.CylinderGeometry(radius, radius, width, 32);
+  const tireGeo = new THREE.CylinderGeometry(radius, radius, width, 48);
   tireGeo.rotateZ(Math.PI / 2);
   const tire = new THREE.Mesh(tireGeo, tireMat);
   tire.castShadow = true;
@@ -84,7 +90,7 @@ function createF1Wheel(
 
   // Rounded tire shoulders
   [-width * 0.44, width * 0.44].forEach((xOff) => {
-    const shoulderGeo = new THREE.TorusGeometry(radius - 0.028, 0.03, 12, 32);
+    const shoulderGeo = new THREE.TorusGeometry(radius - 0.028, 0.03, 16, 48);
     shoulderGeo.rotateY(Math.PI / 2);
     const shoulder = new THREE.Mesh(shoulderGeo, tireMat);
     shoulder.position.x = xOff;
@@ -93,7 +99,7 @@ function createF1Wheel(
 
   // Pirelli-style sidewall compound stripe
   [-width * 0.506, width * 0.506].forEach((xOff) => {
-    const stripeGeo = new THREE.RingGeometry(radius * 0.62, radius * 0.71, 32);
+    const stripeGeo = new THREE.RingGeometry(radius * 0.62, radius * 0.71, 48);
     stripeGeo.rotateY(xOff > 0 ? Math.PI / 2 : -Math.PI / 2);
     const stripe = new THREE.Mesh(stripeGeo, stripeMat);
     stripe.position.x = xOff;
@@ -101,7 +107,7 @@ function createF1Wheel(
   });
 
   // Recessed alloy wheel barrel
-  const rimGeo = new THREE.CylinderGeometry(radius * 0.58, radius * 0.58, width * 0.92, 24);
+  const rimGeo = new THREE.CylinderGeometry(radius * 0.58, radius * 0.58, width * 0.92, 36);
   rimGeo.rotateZ(Math.PI / 2);
   const rim = new THREE.Mesh(rimGeo, rimMat);
   wheel.add(rim);
@@ -114,13 +120,13 @@ function createF1Wheel(
     wheel.add(spoke);
   }
 
-  const nutGeo = new THREE.CylinderGeometry(0.044, 0.044, width * 1.05, 14);
+  const nutGeo = new THREE.CylinderGeometry(0.044, 0.044, width * 1.05, 20);
   nutGeo.rotateZ(Math.PI / 2);
   const nut = new THREE.Mesh(nutGeo, stripeMat);
   wheel.add(nut);
 
   // Internal carbon-ceramic brake rotor & painted brake caliper (glows hot under braking!)
-  const rotorGeo = new THREE.CylinderGeometry(radius * 0.48, radius * 0.48, 0.032, 22);
+  const rotorGeo = new THREE.CylinderGeometry(radius * 0.48, radius * 0.48, 0.032, 32);
   rotorGeo.rotateZ(Math.PI / 2);
   const rotor = new THREE.Mesh(rotorGeo, discMat);
   rotor.position.x = -sideSign * width * 0.28;
@@ -137,7 +143,8 @@ function createF1Wheel(
 export function buildF1Car(
   initialCustom: CyclistCustomization,
   initialClub: FootballClub,
-  raceNumber = '10'
+  raceNumber = '10',
+  maxAnisotropy = 8
 ): BikeAndCyclistRig {
   const root = new THREE.Group();
   const carGroup = new THREE.Group();
@@ -157,7 +164,13 @@ export function buildF1Car(
   contactShadow.position.set(0, 0.014, 0.05);
   root.add(contactShadow);
 
-  const carbonTex = createCarbonWeaveTexture(4);
+  const carbonTex = createCarbonWeaveTexture(maxAnisotropy);
+  const carbonNormalTex = createCarbonWeaveNormalTexture(maxAnisotropy);
+  const tireNormalTex = createTireNormalTexture(maxAnisotropy);
+  const tireRoughnessTex = createTireRoughnessTexture(maxAnisotropy);
+  const brakeDiscTex = createBrakeDiscTexture(maxAnisotropy);
+  const fabricNormalTex = createFabricNormalTexture(maxAnisotropy);
+  const f1DashTex = createF1DashTexture();
 
   // Materials
   const primaryColor = initialCustom.useClubColors
@@ -175,15 +188,17 @@ export function buildF1Car(
     metalness: 0.52,
     roughness: 0.16,
     clearcoat: 1.0,
-    clearcoatRoughness: 0.06,
+    clearcoatRoughness: 0.05,
+    envMapIntensity: 1.32,
   });
 
   const secondaryMat = new THREE.MeshPhysicalMaterial({
     color: secondaryColor,
-    metalness: 0.42,
-    roughness: 0.2,
-    clearcoat: 0.9,
-    clearcoatRoughness: 0.08,
+    metalness: 0.44,
+    roughness: 0.18,
+    clearcoat: 0.92,
+    clearcoatRoughness: 0.07,
+    envMapIntensity: 1.25,
   });
 
   const accentMat = new THREE.MeshStandardMaterial({
@@ -197,20 +212,27 @@ export function buildF1Car(
   const carbonMat = new THREE.MeshStandardMaterial({
     color: 0x1a1e28,
     map: carbonTex,
-    metalness: 0.28,
-    roughness: 0.46,
+    normalMap: carbonNormalTex,
+    normalScale: new THREE.Vector2(0.75, 0.75),
+    metalness: 0.3,
+    roughness: 0.42,
+    envMapIntensity: 1.18,
   });
 
   const tireMat = new THREE.MeshStandardMaterial({
-    color: 0x16181e,
+    color: 0x15171d,
+    normalMap: tireNormalTex,
+    normalScale: new THREE.Vector2(0.45, 0.45),
+    roughnessMap: tireRoughnessTex,
     metalness: 0.04,
-    roughness: 0.88,
+    roughness: 0.9,
   });
 
   const rimMat = new THREE.MeshStandardMaterial({
     color: initialCustom.rimColor || '#1c222e',
-    metalness: 0.82,
-    roughness: 0.24,
+    metalness: 0.84,
+    roughness: 0.22,
+    envMapIntensity: 1.2,
   });
 
   const tireStripeMat = new THREE.MeshStandardMaterial({
@@ -223,41 +245,45 @@ export function buildF1Car(
 
   const chromeMat = new THREE.MeshPhysicalMaterial({
     color: 0xd8e0ea,
-    metalness: 0.94,
-    roughness: 0.14,
+    metalness: 0.95,
+    roughness: 0.12,
     anisotropy: 0.8,
+    envMapIntensity: 1.35,
   });
 
   const brakeDiscMat = new THREE.MeshStandardMaterial({
-    color: 0x3b3f47,
+    color: 0x525864,
+    map: brakeDiscTex,
     emissive: 0xff4500,
     emissiveIntensity: 0.0,
-    metalness: 0.72,
-    roughness: 0.42,
+    metalness: 0.78,
+    roughness: 0.36,
   });
 
   const caliperMat = new THREE.MeshStandardMaterial({
     color: accentColor,
-    metalness: 0.55,
-    roughness: 0.28,
+    metalness: 0.58,
+    roughness: 0.26,
   });
 
   const helmetMat = new THREE.MeshPhysicalMaterial({
     color: initialCustom.helmetColor,
-    metalness: 0.35,
+    metalness: 0.36,
     roughness: 0.14,
     clearcoat: 1.0,
-    clearcoatRoughness: 0.06,
+    clearcoatRoughness: 0.05,
+    envMapIntensity: 1.32,
   });
 
   const initVisor = getVisorAppearance(initialCustom.visorStyle);
   const visorMat = new THREE.MeshPhysicalMaterial({
     color: initVisor.color,
     metalness: initVisor.metalness,
-    roughness: 0.06,
+    roughness: 0.05,
     clearcoat: 1.0,
     iridescence: initVisor.iridescence,
     iridescenceIOR: 1.4,
+    envMapIntensity: 1.45,
     transparent: initVisor.opacity < 1,
     opacity: initVisor.opacity,
   });
@@ -270,18 +296,24 @@ export function buildF1Car(
     pattern: initialCustom.useClubColors ? initialClub.pattern : initialCustom.jerseyPattern,
     clubCode: initialClub.shortCode,
     raceNumber: currentRaceNumber,
+    maxAnisotropy,
   });
 
   const liveryMat = new THREE.MeshPhysicalMaterial({
     map: liveryTex,
+    normalMap: fabricNormalTex,
+    normalScale: new THREE.Vector2(0.32, 0.32),
     metalness: 0.38,
     roughness: 0.2,
     clearcoat: 0.95,
-    clearcoatRoughness: 0.08,
+    clearcoatRoughness: 0.07,
+    envMapIntensity: 1.28,
   });
 
   const shortsMat = new THREE.MeshStandardMaterial({
     color: initialCustom.shortsColor,
+    normalMap: fabricNormalTex,
+    normalScale: new THREE.Vector2(0.4, 0.4),
     roughness: 0.8,
   });
   const shoesMat = new THREE.MeshStandardMaterial({
@@ -290,6 +322,8 @@ export function buildF1Car(
   });
   const glovesMat = new THREE.MeshStandardMaterial({
     color: initialCustom.glovesColor,
+    normalMap: fabricNormalTex,
+    normalScale: new THREE.Vector2(0.4, 0.4),
     roughness: 0.72,
   });
 
@@ -375,6 +409,14 @@ export function buildF1Car(
     sideTrim.position.set(side * 0.63, 0.23, -0.32);
     carGroup.add(sideTrim);
 
+    // Sculpted sidepod cooling louvers
+    for (let lv = 0; lv < 4; lv++) {
+      const louver = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.012, 0.045), carbonMat);
+      louver.position.set(side * 0.46, 0.345 - lv * 0.015, -0.05 - lv * 0.14);
+      louver.rotation.x = 0.22;
+      carGroup.add(louver);
+    }
+
     // Side mirrors on aerodynamic stalks
     const mirrorStem = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.02, 0.032), carbonMat);
     mirrorStem.position.set(side * 0.36, 0.44, 0.28);
@@ -445,7 +487,7 @@ export function buildF1Car(
     rearWingGroup.add(endplate);
   });
 
-  // Rear LED Rain Light + Central Titanium Exhaust
+  // Rear LED Rain Light + Central Titanium Exhaust + Exhaust Glow Bore
   const tailLightMat = new THREE.MeshStandardMaterial({
     color: 0xef4444,
     emissive: 0xdc2626,
@@ -461,6 +503,17 @@ export function buildF1Car(
   exhaust.position.set(0, 0.34, -1.58);
   carGroup.add(exhaust);
 
+  const exhaustGlowMat = new THREE.MeshStandardMaterial({
+    color: 0x111318,
+    emissive: 0xf97316,
+    emissiveIntensity: 0.1,
+    roughness: 0.4,
+  });
+  const exhaustBore = new THREE.Mesh(new THREE.CircleGeometry(0.041, 14), exhaustGlowMat);
+  exhaustBore.rotation.y = Math.PI;
+  exhaustBore.position.set(0, 0.34, -1.682);
+  carGroup.add(exhaustBore);
+
   // 7. Cockpit, Driver Helmet, Shoulders, Steering Wheel & Titanium Halo
   const cockpitHole = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.12, 0.56), carbonMat);
   cockpitHole.position.set(0, 0.43, 0.04);
@@ -470,19 +523,40 @@ export function buildF1Car(
   headrest.position.set(0, 0.49, -0.12);
   carGroup.add(headrest);
 
-  // Driver shoulders + F1 steering wheel + driver gloves
+  // Driver shoulders + F1 steering wheel + illuminated telemetry LCD + gloves
   const driverShoulders = new THREE.Mesh(
-    new THREE.CapsuleGeometry(0.085, 0.18, 5, 10),
+    new THREE.CapsuleGeometry(0.085, 0.18, 8, 16),
     liveryMat
   );
   driverShoulders.rotation.z = Math.PI / 2;
   driverShoulders.position.set(0, 0.43, -0.02);
   carGroup.add(driverShoulders);
 
-  const steeringWheel = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.12, 0.03), carbonMat);
+  const steeringWheel = new THREE.Group();
   steeringWheel.position.set(0, 0.45, 0.24);
   steeringWheel.rotation.x = -0.32;
   carGroup.add(steeringWheel);
+
+  const swBody = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.12, 0.03), carbonMat);
+  steeringWheel.add(swBody);
+
+  const swDashMat = new THREE.MeshStandardMaterial({
+    map: f1DashTex,
+    emissive: 0xffffff,
+    emissiveMap: f1DashTex,
+    emissiveIntensity: 0.9,
+    roughness: 0.18,
+  });
+  const swDash = new THREE.Mesh(new THREE.PlaneGeometry(0.12, 0.062), swDashMat);
+  swDash.rotation.y = Math.PI;
+  swDash.position.set(0, 0.014, -0.016);
+  steeringWheel.add(swDash);
+
+  [-0.095, 0.095].forEach((gx) => {
+    const swGrip = new THREE.Mesh(new THREE.CapsuleGeometry(0.022, 0.06, 4, 8), glovesMat);
+    swGrip.position.set(gx, 0, -0.005);
+    steeringWheel.add(swGrip);
+  });
 
   const headGroup = new THREE.Group();
   headGroup.position.set(0, 0.52, 0.02);
@@ -490,7 +564,7 @@ export function buildF1Car(
   headGroup.scale.setScalar(0.95 + (initDriverScale - 1) * 0.5);
   carGroup.add(headGroup);
 
-  const helmet = new THREE.Mesh(new THREE.SphereGeometry(0.135, 18, 14), helmetMat);
+  const helmet = new THREE.Mesh(new THREE.SphereGeometry(0.135, 32, 22), helmetMat);
   helmet.scale.set(0.95, 0.96, 1.12);
   helmet.castShadow = true;
   headGroup.add(helmet);
@@ -499,7 +573,7 @@ export function buildF1Car(
     0.13,
     0.13,
     0.058,
-    18,
+    28,
     1,
     true,
     -Math.PI * 0.36,
@@ -511,7 +585,7 @@ export function buildF1Car(
 
   // Halo protection arch
   const haloRing = new THREE.Mesh(
-    new THREE.TorusGeometry(0.25, 0.027, 10, 24, Math.PI * 1.15),
+    new THREE.TorusGeometry(0.25, 0.027, 14, 36, Math.PI * 1.15),
     carbonMat
   );
   haloRing.rotation.x = Math.PI / 2;
@@ -519,7 +593,7 @@ export function buildF1Car(
   haloRing.position.set(0, 0.57, 0.03);
   carGroup.add(haloRing);
 
-  const haloPillar = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.028, 0.19, 8), carbonMat);
+  const haloPillar = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.028, 0.19, 12), carbonMat);
   haloPillar.position.set(0, 0.51, 0.28);
   haloPillar.rotation.x = 0.45;
   carGroup.add(haloPillar);
@@ -558,6 +632,18 @@ export function buildF1Car(
     1
   );
   frontSteerRight.add(frontRightWheelSpin);
+
+  // 2026-style Front Wheel Aero Deflector Brows (turn with front uprights)
+  [
+    { grp: frontSteerLeft, side: -1 },
+    { grp: frontSteerRight, side: 1 },
+  ].forEach(({ grp, side }) => {
+    const aeroBrow = new THREE.Mesh(new THREE.BoxGeometry(0.026, 0.34, 0.46), carbonMat);
+    aeroBrow.position.set(-side * 0.175, 0.14, 0.05);
+    aeroBrow.rotation.x = 0.22;
+    aeroBrow.castShadow = true;
+    grp.add(aeroBrow);
+  });
 
   const rearLeftWheelSpin = createF1Wheel(
     0.3,
@@ -622,6 +708,7 @@ export function buildF1Car(
 
   const emptyGroup = new THREE.Group();
   let wheelAngle = 0;
+  let rainPulseClock = 0;
 
   return {
     root,
@@ -688,6 +775,7 @@ export function buildF1Car(
         pattern: custom.useClubColors ? club.pattern : custom.jerseyPattern,
         clubCode: club.shortCode,
         raceNumber: currentRaceNumber,
+        maxAnisotropy,
       });
       liveryTex.dispose();
       liveryTex = nextTex;
@@ -734,18 +822,32 @@ export function buildF1Car(
       const drsTargetX = isBoosting ? 0.04 : 0.34;
       rwDrsFlap.rotation.x = THREE.MathUtils.damp(rwDrsFlap.rotation.x, drsTargetX, 12, dt);
 
-      // Carbon brake rotors glow orange-red & rear rain light brightens under braking
-      const targetHeat = isBraking && speedMps > 10 ? 2.4 : 0.0;
+      // Carbon brake rotors glow orange-red, rain light pulses under ERS/braking, exhaust glows hot under load
+      rainPulseClock += dt;
+      const targetHeat = isBraking && speedMps > 10 ? 2.5 : 0.0;
       brakeDiscMat.emissiveIntensity = THREE.MathUtils.damp(
         brakeDiscMat.emissiveIntensity,
         targetHeat,
         isBraking ? 8 : 3,
         dt
       );
+      const rainPulse =
+        !isBraking && speedMps > 20
+          ? 1.2 + Math.max(0, Math.sin(rainPulseClock * 18)) * 1.4
+          : isBraking
+            ? 3.8
+            : 1.5;
       tailLightMat.emissiveIntensity = THREE.MathUtils.damp(
         tailLightMat.emissiveIntensity,
-        isBraking ? 3.8 : 1.6,
-        12,
+        rainPulse,
+        14,
+        dt
+      );
+      const targetExhaustHeat = isBoosting ? 2.8 : speedMps > 60 ? 1.15 : 0.1;
+      exhaustGlowMat.emissiveIntensity = THREE.MathUtils.damp(
+        exhaustGlowMat.emissiveIntensity,
+        targetExhaustHeat,
+        8,
         dt
       );
 
@@ -760,6 +862,12 @@ export function buildF1Car(
       shadowTex.dispose();
       liveryTex.dispose();
       carbonTex.dispose();
+      carbonNormalTex.dispose();
+      tireNormalTex.dispose();
+      tireRoughnessTex.dispose();
+      brakeDiscTex.dispose();
+      fabricNormalTex.dispose();
+      f1DashTex.dispose();
       root.traverse((obj) => {
         if ((obj as THREE.Mesh).isMesh) {
           const m = obj as THREE.Mesh;

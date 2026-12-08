@@ -10,82 +10,102 @@ function seededRand(seed: number): () => number {
 }
 
 export function createAsphaltTexture(maxAnisotropy: number): THREE.CanvasTexture {
+  const size = 2048;
+  const logical = 1024;
   const canvas = document.createElement('canvas');
-  canvas.width = 512;
-  canvas.height = 512;
+  canvas.width = size;
+  canvas.height = size;
   const ctx = canvas.getContext('2d')!;
   const rand = seededRand(4041);
 
-  // Rich charcoal tarmac base
-  ctx.fillStyle = '#252930';
-  ctx.fillRect(0, 0, 512, 512);
-
-  // Subtle longitudinal asphalt paving seams
-  ctx.fillStyle = 'rgba(15, 18, 22, 0.25)';
-  ctx.fillRect(254, 0, 4, 512);
-
-  // Multi-scale mineral aggregate grain
-  for (let i = 0; i < 22000; i++) {
-    const x = rand() * 512;
-    const y = rand() * 512;
-    const v = 26 + Math.floor(rand() * 44);
-    const warm = rand() > 0.72 ? 4 : 0;
-    ctx.fillStyle = `rgb(${v + warm},${v + 2},${v + 5})`;
-    const sz = rand() > 0.85 ? 2 : 1.3;
-    ctx.fillRect(x, y, sz, sz);
+  // Fast ImageData pixel-level mineral aggregate tarmac base (4M pixels in ~15ms)
+  const imgData = ctx.createImageData(size, size);
+  const buf = imgData.data;
+  let s = 4041 >>> 0;
+  for (let i = 0; i < buf.length; i += 4) {
+    s = (s * 1664525 + 1013904223) >>> 0;
+    const r1 = (s >>> 16) & 0xff;
+    s = (s * 1664525 + 1013904223) >>> 0;
+    const r2 = (s >>> 24) & 0xff;
+    const grain = r1 < 55 ? Math.floor((r2 / 255) * 44) - 16 : Math.floor((r2 / 255) * 14) - 7;
+    const base = 36 + grain;
+    const warm = r1 > 215 ? 4 : 0;
+    buf[i] = Math.max(14, Math.min(96, base + warm));
+    buf[i + 1] = Math.max(16, Math.min(98, base + 2));
+    buf[i + 2] = Math.max(20, Math.min(104, base + 6));
+    buf[i + 3] = 255;
   }
+  ctx.putImageData(imgData, 0, 0);
+
+  // Scale 2x for crisp 2K vector grooves, marbles, tar cracks & FIA markings
+  ctx.save();
+  ctx.scale(2, 2);
+
+  // Subtle longitudinal asphalt paving seam
+  ctx.fillStyle = 'rgba(12, 15, 20, 0.28)';
+  ctx.fillRect(508, 0, 8, logical);
 
   // Rubberized racing-line tire wear tracks
   const drawWearBand = (cx: number, width: number, alpha: number) => {
     const g = ctx.createLinearGradient(cx - width * 0.5, 0, cx + width * 0.5, 0);
-    g.addColorStop(0, 'rgba(14,16,20,0)');
-    g.addColorStop(0.5, `rgba(14,16,20,${alpha})`);
-    g.addColorStop(1, 'rgba(14,16,20,0)');
+    g.addColorStop(0, 'rgba(11,13,17,0)');
+    g.addColorStop(0.5, `rgba(11,13,17,${alpha})`);
+    g.addColorStop(1, 'rgba(11,13,17,0)');
     ctx.fillStyle = g;
-    ctx.fillRect(cx - width * 0.5, 0, width, 512);
+    ctx.fillRect(cx - width * 0.5, 0, width, logical);
   };
-  drawWearBand(165, 92, 0.36);
-  drawWearBand(347, 92, 0.36);
-  drawWearBand(256, 70, 0.16);
+  drawWearBand(330, 184, 0.38);
+  drawWearBand(694, 184, 0.38);
+  drawWearBand(512, 136, 0.18);
+
+  // Off-line rubber marbles along outer track edges
+  for (let i = 0; i < 2400; i++) {
+    const side = rand() > 0.5 ? 1 : -1;
+    const x = side > 0 ? 78 + rand() * 88 : logical - 166 + rand() * 88;
+    const y = rand() * logical;
+    ctx.fillStyle = rand() > 0.4 ? 'rgba(12, 14, 18, 0.55)' : 'rgba(20, 22, 28, 0.4)';
+    ctx.fillRect(x, y, 1.5 + rand() * 2.2, 1.5 + rand() * 3.0);
+  }
 
   // Subtle weathered tar-seal micro-cracks
-  ctx.strokeStyle = 'rgba(12, 14, 18, 0.42)';
-  ctx.lineWidth = 1.2;
-  for (let c = 0; c < 6; c++) {
-    let cx = 60 + rand() * 392;
-    let cy = rand() * 512;
+  ctx.strokeStyle = 'rgba(10, 12, 16, 0.46)';
+  ctx.lineWidth = 1.4;
+  for (let c = 0; c < 14; c++) {
+    let cx = 120 + rand() * 784;
+    let cy = rand() * logical;
     ctx.beginPath();
     ctx.moveTo(cx, cy);
-    for (let s = 0; s < 5; s++) {
-      cx += (rand() - 0.5) * 24;
-      cy += 18 + rand() * 28;
+    for (let st = 0; st < 7; st++) {
+      cx += (rand() - 0.5) * 42;
+      cy += 28 + rand() * 44;
       ctx.lineTo(cx, cy);
     }
     ctx.stroke();
   }
 
-  // Outer crisp FIA-style white track boundary lines (slightly textured wear)
-  ctx.fillStyle = '#e5e9f0';
-  ctx.fillRect(24, 0, 12, 512);
-  ctx.fillRect(476, 0, 12, 512);
+  // Outer crisp FIA-style white track boundary lines
+  ctx.fillStyle = '#e7ebf2';
+  ctx.fillRect(48, 0, 24, logical);
+  ctx.fillRect(952, 0, 24, logical);
 
   // Subtle dark shoulder runoff next to painted lines
-  ctx.fillStyle = 'rgba(12, 15, 20, 0.35)';
-  ctx.fillRect(0, 0, 22, 512);
-  ctx.fillRect(490, 0, 22, 512);
+  ctx.fillStyle = 'rgba(10, 13, 18, 0.38)';
+  ctx.fillRect(0, 0, 44, logical);
+  ctx.fillRect(980, 0, 44, logical);
 
   // Center dashed lane line
   ctx.fillStyle = 'rgba(241, 245, 249, 0.88)';
-  ctx.fillRect(251, 24, 10, 176);
-  ctx.fillRect(251, 280, 10, 176);
+  ctx.fillRect(502, 48, 20, 352);
+  ctx.fillRect(502, 560, 20, 352);
 
   // Aggregate speckle over painted lines for realistic weathered paint
-  for (let i = 0; i < 650; i++) {
-    ctx.fillStyle = 'rgba(37, 41, 48, 0.35)';
-    const x = rand() > 0.5 ? 24 + rand() * 12 : 476 + rand() * 12;
-    ctx.fillRect(x, rand() * 512, 2, 2);
-    ctx.fillRect(251 + rand() * 10, rand() * 512, 2, 2);
+  for (let i = 0; i < 2000; i++) {
+    ctx.fillStyle = 'rgba(35, 39, 46, 0.36)';
+    const x = rand() > 0.5 ? 48 + rand() * 24 : 952 + rand() * 24;
+    ctx.fillRect(x, rand() * logical, 1.8, 1.8);
+    ctx.fillRect(502 + rand() * 20, rand() * logical, 1.8, 1.8);
   }
+  ctx.restore();
 
   const texture = new THREE.CanvasTexture(canvas);
   texture.colorSpace = THREE.SRGBColorSpace;
@@ -97,24 +117,27 @@ export function createAsphaltTexture(maxAnisotropy: number): THREE.CanvasTexture
 }
 
 export function createAsphaltBumpTexture(maxAnisotropy: number): THREE.CanvasTexture {
+  const size = 512;
   const canvas = document.createElement('canvas');
-  canvas.width = 256;
-  canvas.height = 256;
+  canvas.width = size;
+  canvas.height = size;
   const ctx = canvas.getContext('2d')!;
-  const rand = seededRand(8123);
-
-  ctx.fillStyle = '#808080';
-  ctx.fillRect(0, 0, 256, 256);
-
-  for (let i = 0; i < 20000; i++) {
-    const v = 64 + Math.floor(rand() * 136);
-    ctx.fillStyle = `rgb(${v},${v},${v})`;
-    ctx.fillRect(rand() * 256, rand() * 256, 2, 2);
+  const imgData = ctx.createImageData(size, size);
+  const buf = imgData.data;
+  let s = 8123 >>> 0;
+  for (let i = 0; i < buf.length; i += 4) {
+    s = (s * 1664525 + 1013904223) >>> 0;
+    const v = 78 + ((s >>> 24) % 116);
+    buf[i] = v;
+    buf[i + 1] = v;
+    buf[i + 2] = v;
+    buf[i + 3] = 255;
   }
+  ctx.putImageData(imgData, 0, 0);
 
   ctx.fillStyle = 'rgba(138,138,138,0.28)';
-  ctx.fillRect(62, 0, 44, 256);
-  ctx.fillRect(150, 0, 44, 256);
+  ctx.fillRect(124, 0, 88, size);
+  ctx.fillRect(300, 0, 88, size);
 
   const texture = new THREE.CanvasTexture(canvas);
   texture.wrapS = THREE.ClampToEdgeWrapping;
@@ -125,7 +148,7 @@ export function createAsphaltBumpTexture(maxAnisotropy: number): THREE.CanvasTex
 }
 
 export function createAsphaltNormalTexture(maxAnisotropy: number): THREE.DataTexture {
-  const size = 256;
+  const size = 512;
   const heights = new Float32Array(size * size);
   const rand = seededRand(9921);
 
@@ -137,13 +160,13 @@ export function createAsphaltNormalTexture(maxAnisotropy: number): THREE.DataTex
       const trackSmooth =
         Math.exp(-Math.pow((u - 0.32) / 0.08, 2)) +
         Math.exp(-Math.pow((u - 0.68) / 0.08, 2));
-      const amp = 1.0 - 0.48 * Math.min(1, trackSmooth);
+      const amp = 1.0 - 0.52 * Math.min(1, trackSmooth);
       heights[idx] = (rand() - 0.5) * amp;
     }
   }
 
   const data = new Uint8Array(size * size * 4);
-  const strength = 2.4;
+  const strength = 2.8;
   for (let y = 0; y < size; y++) {
     const ym = (y - 1 + size) % size;
     const yp = (y + 1) % size;
@@ -174,33 +197,37 @@ export function createAsphaltNormalTexture(maxAnisotropy: number): THREE.DataTex
 }
 
 export function createAsphaltRoughnessTexture(maxAnisotropy: number): THREE.CanvasTexture {
+  const size = 512;
   const canvas = document.createElement('canvas');
-  canvas.width = 256;
-  canvas.height = 256;
+  canvas.width = size;
+  canvas.height = size;
   const ctx = canvas.getContext('2d')!;
   const rand = seededRand(5412);
 
-  // High roughness base (rough aggregate ~0.82)
-  ctx.fillStyle = '#d4d4d4';
-  ctx.fillRect(0, 0, 256, 256);
+  // High roughness base (rough aggregate ~0.84)
+  ctx.fillStyle = '#d6d6d6';
+  ctx.fillRect(0, 0, size, size);
 
-  // Slightly smoother polished racing lines (creates subtle grazing specular sheen)
+  ctx.save();
+  ctx.scale(2, 2);
+  // Slightly smoother polished racing lines (creates realistic grazing specular sheen)
   const drawBand = (cx: number, w: number) => {
     const g = ctx.createLinearGradient(cx - w / 2, 0, cx + w / 2, 0);
-    g.addColorStop(0, 'rgba(155,155,155,0)');
-    g.addColorStop(0.5, 'rgba(145,145,145,0.65)');
-    g.addColorStop(1, 'rgba(155,155,155,0)');
+    g.addColorStop(0, 'rgba(135,135,135,0)');
+    g.addColorStop(0.5, 'rgba(122,122,122,0.72)');
+    g.addColorStop(1, 'rgba(135,135,135,0)');
     ctx.fillStyle = g;
     ctx.fillRect(cx - w / 2, 0, w, 256);
   };
   drawBand(82, 48);
   drawBand(174, 48);
 
-  for (let i = 0; i < 6000; i++) {
+  for (let i = 0; i < 8500; i++) {
     const v = 175 + Math.floor(rand() * 65);
     ctx.fillStyle = `rgba(${v},${v},${v},0.4)`;
-    ctx.fillRect(rand() * 256, rand() * 256, 2, 2);
+    ctx.fillRect(rand() * 256, rand() * 256, 1.5, 1.5);
   }
+  ctx.restore();
 
   const texture = new THREE.CanvasTexture(canvas);
   texture.wrapS = THREE.ClampToEdgeWrapping;
@@ -210,18 +237,19 @@ export function createAsphaltRoughnessTexture(maxAnisotropy: number): THREE.Canv
   return texture;
 }
 
-export function createCarbonWeaveTexture(maxAnisotropy = 4): THREE.CanvasTexture {
+export function createCarbonWeaveTexture(maxAnisotropy = 8): THREE.CanvasTexture {
+  const size = 256;
   const canvas = document.createElement('canvas');
-  canvas.width = 128;
-  canvas.height = 128;
+  canvas.width = size;
+  canvas.height = size;
   const ctx = canvas.getContext('2d')!;
 
   ctx.fillStyle = '#11141a';
-  ctx.fillRect(0, 0, 128, 128);
+  ctx.fillRect(0, 0, size, size);
 
-  const cell = 8;
-  for (let y = 0; y < 128; y += cell) {
-    for (let x = 0; x < 128; x += cell) {
+  const cell = 16;
+  for (let y = 0; y < size; y += cell) {
+    for (let x = 0; x < size; x += cell) {
       const diag = ((x / cell) + (y / cell)) % 2 === 0;
       const g = ctx.createLinearGradient(x, y, x + cell, y + cell);
       if (diag) {
@@ -246,6 +274,300 @@ export function createCarbonWeaveTexture(maxAnisotropy = 4): THREE.CanvasTexture
   texture.anisotropy = maxAnisotropy;
   texture.needsUpdate = true;
   return texture;
+}
+
+export function createCarbonWeaveNormalTexture(maxAnisotropy = 8): THREE.DataTexture {
+  const size = 256;
+  const heights = new Float32Array(size * size);
+  for (let y = 0; y < size; y++) {
+    for (let x = 0; x < size; x++) {
+      // 2x2 twill carbon weave height field
+      const tx = (x % 16) / 16;
+      const ty = (y % 16) / 16;
+      const shift = Math.floor(y / 16) % 2;
+      const isWarp = (Math.floor(x / 16) + shift) % 2 === 0;
+      const ridge = isWarp
+        ? Math.sin(tx * Math.PI) * 0.85
+        : Math.sin(ty * Math.PI) * 0.85;
+      heights[y * size + x] = ridge;
+    }
+  }
+
+  const data = new Uint8Array(size * size * 4);
+  const strength = 2.4;
+  for (let y = 0; y < size; y++) {
+    const ym = (y - 1 + size) % size;
+    const yp = (y + 1) % size;
+    for (let x = 0; x < size; x++) {
+      const xm = (x - 1 + size) % size;
+      const xp = (x + 1) % size;
+      const dx = (heights[y * size + xp] - heights[y * size + xm]) * strength;
+      const dy = (heights[yp * size + x] - heights[ym * size + x]) * strength;
+      const nz = 1.0;
+      const invLen = 1 / Math.hypot(dx, dy, nz);
+      const out = (y * size + x) * 4;
+      data[out] = Math.round(((-dx * invLen) * 0.5 + 0.5) * 255);
+      data[out + 1] = Math.round(((-dy * invLen) * 0.5 + 0.5) * 255);
+      data[out + 2] = Math.round(((nz * invLen) * 0.5 + 0.5) * 255);
+      data[out + 3] = 255;
+    }
+  }
+
+  const tex = new THREE.DataTexture(data, size, size, THREE.RGBAFormat);
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.wrapT = THREE.RepeatWrapping;
+  tex.repeat.set(12, 12);
+  tex.anisotropy = maxAnisotropy;
+  tex.generateMipmaps = true;
+  tex.minFilter = THREE.LinearMipmapLinearFilter;
+  tex.magFilter = THREE.LinearFilter;
+  tex.needsUpdate = true;
+  return tex;
+}
+
+export function createTireNormalTexture(maxAnisotropy = 8): THREE.DataTexture {
+  const size = 256;
+  const heights = new Float32Array(size * size);
+  const rand = seededRand(6173);
+  for (let y = 0; y < size; y++) {
+    for (let x = 0; x < size; x++) {
+      // Micro-rubber grain + subtle circumferential mold rib
+      const moldLine = x === 127 || x === 128 ? -0.35 : 0;
+      heights[y * size + x] = (rand() - 0.5) * 0.45 + moldLine;
+    }
+  }
+  const data = new Uint8Array(size * size * 4);
+  const strength = 1.9;
+  for (let y = 0; y < size; y++) {
+    const ym = (y - 1 + size) % size;
+    const yp = (y + 1) % size;
+    for (let x = 0; x < size; x++) {
+      const xm = (x - 1 + size) % size;
+      const xp = (x + 1) % size;
+      const dx = (heights[y * size + xp] - heights[y * size + xm]) * strength;
+      const dy = (heights[yp * size + x] - heights[ym * size + x]) * strength;
+      const nz = 1.0;
+      const invLen = 1 / Math.hypot(dx, dy, nz);
+      const out = (y * size + x) * 4;
+      data[out] = Math.round(((-dx * invLen) * 0.5 + 0.5) * 255);
+      data[out + 1] = Math.round(((-dy * invLen) * 0.5 + 0.5) * 255);
+      data[out + 2] = Math.round(((nz * invLen) * 0.5 + 0.5) * 255);
+      data[out + 3] = 255;
+    }
+  }
+  const tex = new THREE.DataTexture(data, size, size, THREE.RGBAFormat);
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.wrapT = THREE.RepeatWrapping;
+  tex.repeat.set(3, 6);
+  tex.anisotropy = maxAnisotropy;
+  tex.generateMipmaps = true;
+  tex.minFilter = THREE.LinearMipmapLinearFilter;
+  tex.magFilter = THREE.LinearFilter;
+  tex.needsUpdate = true;
+  return tex;
+}
+
+export function createTireRoughnessTexture(maxAnisotropy = 8): THREE.CanvasTexture {
+  const size = 256;
+  const canvas = document.createElement('canvas');
+  canvas.width = size;
+  canvas.height = size;
+  const ctx = canvas.getContext('2d')!;
+  const rand = seededRand(6174);
+
+  // Satin scrubbed center tread vs matte sidewall
+  const g = ctx.createLinearGradient(0, 0, size, 0);
+  g.addColorStop(0, '#e8e8e8');
+  g.addColorStop(0.25, '#c4c4c4');
+  g.addColorStop(0.5, '#b0b0b0');
+  g.addColorStop(0.75, '#c4c4c4');
+  g.addColorStop(1, '#e8e8e8');
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, size, size);
+
+  for (let i = 0; i < 4200; i++) {
+    const v = 155 + Math.floor(rand() * 85);
+    ctx.fillStyle = `rgba(${v},${v},${v},0.35)`;
+    ctx.fillRect(rand() * size, rand() * size, 2, 2);
+  }
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.wrapS = THREE.ClampToEdgeWrapping;
+  tex.wrapT = THREE.RepeatWrapping;
+  tex.anisotropy = maxAnisotropy;
+  tex.needsUpdate = true;
+  return tex;
+}
+
+export function createBrakeDiscTexture(maxAnisotropy = 8): THREE.CanvasTexture {
+  const size = 512;
+  const canvas = document.createElement('canvas');
+  canvas.width = size;
+  canvas.height = size;
+  const ctx = canvas.getContext('2d')!;
+  ctx.save();
+  ctx.scale(2, 2);
+  const cx = 128;
+  const cy = 128;
+
+  ctx.fillStyle = '#4b515c';
+  ctx.fillRect(0, 0, 256, 256);
+
+  // Concentric brushed machining grooves
+  for (let r = 36; r < 122; r += 3) {
+    ctx.strokeStyle = r % 6 === 0 ? 'rgba(210, 220, 232, 0.25)' : 'rgba(28, 32, 38, 0.28)';
+    ctx.lineWidth = 1.2;
+    ctx.beginPath();
+    ctx.arc(cx, cy, r, 0, Math.PI * 2);
+    ctx.stroke();
+  }
+
+  // Cross-drilled ventilation holes in spiral pattern
+  ctx.fillStyle = '#181b20';
+  const rings = [52, 70, 88, 106];
+  for (let i = 0; i < 18; i++) {
+    const baseAngle = (i / 18) * Math.PI * 2;
+    rings.forEach((rad, rIdx) => {
+      const a = baseAngle + rIdx * 0.12;
+      ctx.beginPath();
+      ctx.arc(cx + Math.cos(a) * rad, cy + Math.sin(a) * rad, 3.1, 0, Math.PI * 2);
+      ctx.fill();
+    });
+  }
+  ctx.restore();
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = maxAnisotropy;
+  tex.needsUpdate = true;
+  return tex;
+}
+
+export function createFabricNormalTexture(maxAnisotropy = 4): THREE.DataTexture {
+  const size = 64;
+  const heights = new Float32Array(size * size);
+  for (let y = 0; y < size; y++) {
+    for (let x = 0; x < size; x++) {
+      heights[y * size + x] =
+        Math.sin((x / 4) * Math.PI * 2) * 0.45 + Math.cos((y / 4) * Math.PI * 2) * 0.45;
+    }
+  }
+  const data = new Uint8Array(size * size * 4);
+  const strength = 1.4;
+  for (let y = 0; y < size; y++) {
+    const ym = (y - 1 + size) % size;
+    const yp = (y + 1) % size;
+    for (let x = 0; x < size; x++) {
+      const xm = (x - 1 + size) % size;
+      const xp = (x + 1) % size;
+      const dx = (heights[y * size + xp] - heights[y * size + xm]) * strength;
+      const dy = (heights[yp * size + x] - heights[ym * size + x]) * strength;
+      const nz = 1.0;
+      const invLen = 1 / Math.hypot(dx, dy, nz);
+      const out = (y * size + x) * 4;
+      data[out] = Math.round(((-dx * invLen) * 0.5 + 0.5) * 255);
+      data[out + 1] = Math.round(((-dy * invLen) * 0.5 + 0.5) * 255);
+      data[out + 2] = Math.round(((nz * invLen) * 0.5 + 0.5) * 255);
+      data[out + 3] = 255;
+    }
+  }
+  const tex = new THREE.DataTexture(data, size, size, THREE.RGBAFormat);
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.wrapT = THREE.RepeatWrapping;
+  tex.repeat.set(8, 8);
+  tex.anisotropy = maxAnisotropy;
+  tex.generateMipmaps = true;
+  tex.minFilter = THREE.LinearMipmapLinearFilter;
+  tex.magFilter = THREE.LinearFilter;
+  tex.needsUpdate = true;
+  return tex;
+}
+
+export function createCurbNormalTexture(maxAnisotropy = 4): THREE.DataTexture {
+  const size = 128;
+  const heights = new Float32Array(size * size);
+  const rand = seededRand(2901);
+  for (let y = 0; y < size; y++) {
+    const rib = Math.sin((y / size) * Math.PI * 16) * 0.75;
+    for (let x = 0; x < size; x++) {
+      const u = x / size;
+      const bevel = Math.sin(u * Math.PI) * 0.35;
+      heights[y * size + x] = rib + bevel + (rand() - 0.5) * 0.14;
+    }
+  }
+  const data = new Uint8Array(size * size * 4);
+  const strength = 2.6;
+  for (let y = 0; y < size; y++) {
+    const ym = (y - 1 + size) % size;
+    const yp = (y + 1) % size;
+    for (let x = 0; x < size; x++) {
+      const xm = (x - 1 + size) % size;
+      const xp = (x + 1) % size;
+      const dx = (heights[y * size + xp] - heights[y * size + xm]) * strength;
+      const dy = (heights[yp * size + x] - heights[ym * size + x]) * strength;
+      const nz = 1.0;
+      const invLen = 1 / Math.hypot(dx, dy, nz);
+      const out = (y * size + x) * 4;
+      data[out] = Math.round(((-dx * invLen) * 0.5 + 0.5) * 255);
+      data[out + 1] = Math.round(((-dy * invLen) * 0.5 + 0.5) * 255);
+      data[out + 2] = Math.round(((nz * invLen) * 0.5 + 0.5) * 255);
+      data[out + 3] = 255;
+    }
+  }
+  const tex = new THREE.DataTexture(data, size, size, THREE.RGBAFormat);
+  tex.wrapS = THREE.ClampToEdgeWrapping;
+  tex.wrapT = THREE.RepeatWrapping;
+  tex.anisotropy = maxAnisotropy;
+  tex.generateMipmaps = true;
+  tex.minFilter = THREE.LinearMipmapLinearFilter;
+  tex.magFilter = THREE.LinearFilter;
+  tex.needsUpdate = true;
+  return tex;
+}
+
+export function createF1DashTexture(): THREE.CanvasTexture {
+  const canvas = document.createElement('canvas');
+  canvas.width = 256;
+  canvas.height = 128;
+  const ctx = canvas.getContext('2d')!;
+
+  ctx.fillStyle = '#070b12';
+  ctx.fillRect(0, 0, 256, 128);
+
+  // Top RPM shift LED bar (green -> red -> purple)
+  const ledColors = [
+    '#22c55e', '#22c55e', '#22c55e', '#22c55e',
+    '#ef4444', '#ef4444', '#ef4444', '#ef4444',
+    '#a855f7', '#a855f7', '#a855f7', '#a855f7',
+  ];
+  ledColors.forEach((col, i) => {
+    ctx.fillStyle = col;
+    ctx.beginPath();
+    ctx.arc(22 + i * 19, 16, 5.5, 0, Math.PI * 2);
+    ctx.fill();
+  });
+
+  // Telemetry LCD panel frame
+  ctx.fillStyle = '#0f172a';
+  ctx.fillRect(14, 30, 228, 86);
+  ctx.strokeStyle = '#38bdf8';
+  ctx.lineWidth = 3;
+  ctx.strokeRect(14, 30, 228, 86);
+
+  ctx.fillStyle = '#f8fafc';
+  ctx.font = 'bold 42px monospace';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText('8', 128, 68);
+
+  ctx.fillStyle = '#22c55e';
+  ctx.font = 'bold 16px monospace';
+  ctx.fillText('ERS 100% · DRS', 128, 102);
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.needsUpdate = true;
+  return tex;
 }
 
 export function createWaterNormalTexture(maxAnisotropy = 4): THREE.DataTexture {
@@ -298,10 +620,13 @@ export function createWaterNormalTexture(maxAnisotropy = 4): THREE.DataTexture {
 
 export function createGroundTexture(envId: EnvironmentId, maxAnisotropy: number): THREE.CanvasTexture {
   const canvas = document.createElement('canvas');
-  canvas.width = 512;
-  canvas.height = 512;
+  canvas.width = 1024;
+  canvas.height = 1024;
   const ctx = canvas.getContext('2d')!;
   const rand = seededRand(3000 + envId.length * 97);
+
+  ctx.save();
+  ctx.scale(2, 2);
 
   const palettes: Record<EnvironmentId, { base: string; a: string; b: string }> = {
     city: { base: '#464e59', a: '#39404a', b: '#545d69' },
@@ -351,12 +676,13 @@ export function createGroundTexture(envId: EnvironmentId, maxAnisotropy: number)
     }
   }
 
-  for (let i = 0; i < 12000; i++) {
+  for (let i = 0; i < 14000; i++) {
     ctx.fillStyle = rand() > 0.5 ? p.a : p.b;
     ctx.globalAlpha = 0.3;
-    ctx.fillRect(rand() * 512, rand() * 512, 3, 3);
+    ctx.fillRect(rand() * 512, rand() * 512, 2.2, 2.2);
   }
   ctx.globalAlpha = 1;
+  ctx.restore();
 
   const texture = new THREE.CanvasTexture(canvas);
   texture.colorSpace = THREE.SRGBColorSpace;
@@ -425,9 +751,11 @@ export function createGroundNormalTexture(envId: EnvironmentId, maxAnisotropy: n
 
 export function createBuildingTexture(seed: number, nightMode = false): THREE.CanvasTexture {
   const canvas = document.createElement('canvas');
-  canvas.width = 256;
-  canvas.height = 512;
+  canvas.width = 512;
+  canvas.height = 1024;
   const ctx = canvas.getContext('2d')!;
+  ctx.save();
+  ctx.scale(2, 2);
 
   const tones = nightMode
     ? ['#111827', '#162033', '#1a2438', '#0f172a']
@@ -474,6 +802,7 @@ export function createBuildingTexture(seed: number, nightMode = false): THREE.Ca
       ctx.fillRect(wx + w * 0.48, wy, 2, h);
     }
   }
+  ctx.restore();
 
   const texture = new THREE.CanvasTexture(canvas);
   texture.colorSpace = THREE.SRGBColorSpace;
@@ -488,11 +817,14 @@ export function createJerseyTexture(params: {
   pattern: JerseyPattern;
   clubCode: string;
   raceNumber?: string;
+  maxAnisotropy?: number;
 }): THREE.CanvasTexture {
   const canvas = document.createElement('canvas');
-  canvas.width = 512;
-  canvas.height = 512;
+  canvas.width = 1024;
+  canvas.height = 1024;
   const ctx = canvas.getContext('2d')!;
+  ctx.save();
+  ctx.scale(2, 2);
 
   // Base primary fill
   ctx.fillStyle = params.primary;
@@ -564,18 +896,22 @@ export function createJerseyTexture(params: {
   ctx.fillStyle = '#ffffff';
   ctx.font = 'bold 24px sans-serif';
   ctx.fillText(params.clubCode.slice(0, 4), 256, 244);
+  ctx.restore();
 
   const texture = new THREE.CanvasTexture(canvas);
   texture.colorSpace = THREE.SRGBColorSpace;
+  texture.anisotropy = params.maxAnisotropy ?? 8;
   texture.needsUpdate = true;
   return texture;
 }
 
-export function createFinishBannerTexture(): THREE.CanvasTexture {
+export function createFinishBannerTexture(maxAnisotropy = 8): THREE.CanvasTexture {
   const canvas = document.createElement('canvas');
-  canvas.width = 1024;
-  canvas.height = 256;
+  canvas.width = 2048;
+  canvas.height = 512;
   const ctx = canvas.getContext('2d')!;
+  ctx.save();
+  ctx.scale(2, 2);
 
   const sq = 32;
   for (let y = 0; y < 256; y += sq) {
@@ -601,18 +937,22 @@ export function createFinishBannerTexture(): THREE.CanvasTexture {
   ctx.fillStyle = '#f8fafc';
   ctx.font = 'bold 26px sans-serif';
   ctx.fillText('Y4 SHINANO · GRAND PRIX', 512, 164);
+  ctx.restore();
 
   const texture = new THREE.CanvasTexture(canvas);
   texture.colorSpace = THREE.SRGBColorSpace;
+  texture.anisotropy = maxAnisotropy;
   texture.needsUpdate = true;
   return texture;
 }
 
-export function createDistanceBannerTexture(label: string): THREE.CanvasTexture {
+export function createDistanceBannerTexture(label: string, maxAnisotropy = 8): THREE.CanvasTexture {
   const canvas = document.createElement('canvas');
-  canvas.width = 512;
-  canvas.height = 128;
+  canvas.width = 1024;
+  canvas.height = 256;
   const ctx = canvas.getContext('2d')!;
+  ctx.save();
+  ctx.scale(2, 2);
 
   ctx.fillStyle = '#0f172a';
   ctx.fillRect(0, 0, 512, 128);
@@ -625,25 +965,27 @@ export function createDistanceBannerTexture(label: string): THREE.CanvasTexture 
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   ctx.fillText(label, 256, 66);
+  ctx.restore();
 
   const texture = new THREE.CanvasTexture(canvas);
   texture.colorSpace = THREE.SRGBColorSpace;
+  texture.anisotropy = maxAnisotropy;
   texture.needsUpdate = true;
   return texture;
 }
 
 export function createContactShadowTexture(): THREE.CanvasTexture {
   const canvas = document.createElement('canvas');
-  canvas.width = 128;
-  canvas.height = 128;
+  canvas.width = 256;
+  canvas.height = 256;
   const ctx = canvas.getContext('2d')!;
 
-  const grad = ctx.createRadialGradient(64, 64, 6, 64, 64, 60);
+  const grad = ctx.createRadialGradient(128, 128, 12, 128, 128, 120);
   grad.addColorStop(0, 'rgba(0, 0, 0, 0.64)');
   grad.addColorStop(0.55, 'rgba(0, 0, 0, 0.28)');
   grad.addColorStop(1, 'rgba(0, 0, 0, 0)');
   ctx.fillStyle = grad;
-  ctx.fillRect(0, 0, 128, 128);
+  ctx.fillRect(0, 0, 256, 256);
 
   const texture = new THREE.CanvasTexture(canvas);
   texture.needsUpdate = true;
@@ -655,11 +997,15 @@ export function createSkyDomeTexture(
   skyColor: string,
   fogColor: string
 ): THREE.CanvasTexture {
+  // True 4K UHD panoramic sky dome (4096 x 2048)
   const canvas = document.createElement('canvas');
-  canvas.width = 1024;
-  canvas.height = 512;
+  canvas.width = 4096;
+  canvas.height = 2048;
   const ctx = canvas.getContext('2d')!;
   const rand = seededRand(2025 + envId.length * 17);
+
+  ctx.save();
+  ctx.scale(4, 4);
 
   const grad = ctx.createLinearGradient(0, 0, 0, 512);
   if (envId === 'night') {
@@ -687,11 +1033,11 @@ export function createSkyDomeTexture(
   ctx.fillRect(0, 0, 1024, 512);
 
   if (envId === 'night' || envId === 'stadium') {
-    for (let i = 0; i < 280; i++) {
+    for (let i = 0; i < 360; i++) {
       const x = rand() * 1024;
       const y = rand() * 215;
-      const alpha = 0.2 + rand() * 0.7;
-      const r = rand() > 0.85 ? 1.5 : 0.85;
+      const alpha = 0.2 + rand() * 0.72;
+      const r = rand() > 0.85 ? 1.2 : 0.65;
       ctx.fillStyle = `rgba(226, 240, 255, ${alpha})`;
       ctx.beginPath();
       ctx.arc(x, y, r, 0, Math.PI * 2);
@@ -710,32 +1056,48 @@ export function createSkyDomeTexture(
   } else {
     // Atmospheric horizon Mie scattering + solar disc aligned with key light
     const sunX = 680;
-    const sunY = 178;
-    const sunGrad = ctx.createRadialGradient(sunX, sunY, 8, sunX, sunY, 210);
-    sunGrad.addColorStop(0, 'rgba(255, 253, 244, 0.95)');
-    sunGrad.addColorStop(0.08, 'rgba(255, 248, 220, 0.72)');
-    sunGrad.addColorStop(0.28, 'rgba(255, 234, 185, 0.30)');
+    const sunY = 174;
+    const sunGrad = ctx.createRadialGradient(sunX, sunY, 5, sunX, sunY, 240);
+    sunGrad.addColorStop(0, 'rgba(255, 254, 248, 0.98)');
+    sunGrad.addColorStop(0.06, 'rgba(255, 250, 228, 0.82)');
+    sunGrad.addColorStop(0.22, 'rgba(255, 236, 190, 0.36)');
+    sunGrad.addColorStop(0.55, 'rgba(255, 224, 175, 0.12)');
     sunGrad.addColorStop(1, 'rgba(255, 234, 185, 0)');
     ctx.fillStyle = sunGrad;
-    ctx.fillRect(sunX - 220, 0, 440, 380);
+    ctx.fillRect(sunX - 245, 0, 490, 410);
 
-    // Horizon atmospheric haze band
-    const hazeGrad = ctx.createLinearGradient(0, 215, 0, 285);
+    // Horizon atmospheric scatter band
+    const hazeGrad = ctx.createLinearGradient(0, 210, 0, 290);
     hazeGrad.addColorStop(0, 'rgba(255, 255, 255, 0)');
-    hazeGrad.addColorStop(0.55, 'rgba(255, 248, 238, 0.22)');
+    hazeGrad.addColorStop(0.52, 'rgba(255, 248, 238, 0.28)');
     hazeGrad.addColorStop(1, 'rgba(255, 255, 255, 0)');
     ctx.fillStyle = hazeGrad;
-    ctx.fillRect(0, 215, 1024, 70);
+    ctx.fillRect(0, 210, 1024, 80);
 
-    // Multi-layered volumetric-style cloud bands
-    for (let c = 0; c < 48; c++) {
+    // Multi-layered volumetric-style sunlit & shadowed clouds
+    for (let c = 0; c < 68; c++) {
       const cx = rand() * 1024;
-      const cy = 78 + rand() * 155;
-      const rx = 38 + rand() * 110;
-      const ry = 8 + rand() * 18;
-      const cGrad = ctx.createRadialGradient(cx, cy - ry * 0.2, 3, cx, cy, rx);
-      cGrad.addColorStop(0, 'rgba(255, 255, 255, 0.32)');
-      cGrad.addColorStop(0.6, 'rgba(241, 247, 255, 0.14)');
+      const cy = 68 + rand() * 164;
+      const rx = 42 + rand() * 115;
+      const ry = 9 + rand() * 18;
+      // Soft cool underside
+      const underGrad = ctx.createRadialGradient(cx, cy + ry * 0.35, 3, cx, cy + ry * 0.2, rx);
+      underGrad.addColorStop(0, 'rgba(182, 202, 228, 0.22)');
+      underGrad.addColorStop(1, 'rgba(182, 202, 228, 0)');
+      ctx.save();
+      ctx.translate(cx, cy + ry * 0.25);
+      ctx.scale(1, ry / rx);
+      ctx.translate(-cx, -(cy + ry * 0.25));
+      ctx.fillStyle = underGrad;
+      ctx.beginPath();
+      ctx.arc(cx, cy + ry * 0.25, rx, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+
+      // Bright sunlit top rim
+      const cGrad = ctx.createRadialGradient(cx, cy - ry * 0.25, 3, cx, cy, rx);
+      cGrad.addColorStop(0, 'rgba(255, 252, 246, 0.38)');
+      cGrad.addColorStop(0.6, 'rgba(244, 248, 255, 0.16)');
       cGrad.addColorStop(1, 'rgba(255, 255, 255, 0)');
       ctx.save();
       ctx.translate(cx, cy);
@@ -748,6 +1110,7 @@ export function createSkyDomeTexture(
       ctx.restore();
     }
   }
+  ctx.restore();
 
   const texture = new THREE.CanvasTexture(canvas);
   texture.colorSpace = THREE.SRGBColorSpace;
@@ -764,9 +1127,11 @@ export function createRiderTagTexture(
   raceNumber: string
 ): THREE.CanvasTexture {
   const canvas = document.createElement('canvas');
-  canvas.width = 256;
-  canvas.height = 72;
+  canvas.width = 512;
+  canvas.height = 144;
   const ctx = canvas.getContext('2d')!;
+  ctx.save();
+  ctx.scale(2, 2);
 
   ctx.clearRect(0, 0, 256, 72);
 
@@ -791,6 +1156,7 @@ export function createRiderTagTexture(
   ctx.font = 'bold 26px monospace';
   ctx.textAlign = 'right';
   ctx.fillText(`#${raceNumber}`, 236, 37);
+  ctx.restore();
 
   const texture = new THREE.CanvasTexture(canvas);
   texture.colorSpace = THREE.SRGBColorSpace;
@@ -800,9 +1166,11 @@ export function createRiderTagTexture(
 
 export function createCaseOhTagTexture(): THREE.CanvasTexture {
   const canvas = document.createElement('canvas');
-  canvas.width = 320;
-  canvas.height = 84;
+  canvas.width = 640;
+  canvas.height = 168;
   const ctx = canvas.getContext('2d')!;
+  ctx.save();
+  ctx.scale(2, 2);
 
   ctx.clearRect(0, 0, 320, 84);
   ctx.fillStyle = 'rgba(15, 23, 42, 0.94)';
@@ -823,6 +1191,7 @@ export function createCaseOhTagTexture(): THREE.CanvasTexture {
   ctx.fillStyle = '#fbbf24';
   ctx.font = 'bold 18px sans-serif';
   ctx.fillText('SUPERFAN', 170, 58);
+  ctx.restore();
 
   const texture = new THREE.CanvasTexture(canvas);
   texture.colorSpace = THREE.SRGBColorSpace;
@@ -832,9 +1201,11 @@ export function createCaseOhTagTexture(): THREE.CanvasTexture {
 
 export function createCaseOhSignTexture(): THREE.CanvasTexture {
   const canvas = document.createElement('canvas');
-  canvas.width = 256;
-  canvas.height = 160;
+  canvas.width = 512;
+  canvas.height = 320;
   const ctx = canvas.getContext('2d')!;
+  ctx.save();
+  ctx.scale(2, 2);
 
   ctx.fillStyle = '#f8fafc';
   ctx.fillRect(0, 0, 256, 160);
@@ -855,6 +1226,7 @@ export function createCaseOhSignTexture(): THREE.CanvasTexture {
   ctx.fillStyle = '#0f172a';
   ctx.font = 'bold 18px sans-serif';
   ctx.fillText('SEND IT!!', 128, 128);
+  ctx.restore();
 
   const texture = new THREE.CanvasTexture(canvas);
   texture.colorSpace = THREE.SRGBColorSpace;

@@ -8,6 +8,7 @@ import {
   createBuildingTexture,
   createCaseOhSignTexture,
   createCaseOhTagTexture,
+  createCurbNormalTexture,
   createDistanceBannerTexture,
   createFinishBannerTexture,
   createGroundNormalTexture,
@@ -153,7 +154,7 @@ export function buildTrackAndEnvironment(
 
   // Atmospheric Sky Gradient + Cloud/Star Dome
   const skyTex = createSkyDomeTexture(env.id, env.skyColor, env.fogColor);
-  const skyGeo = new THREE.SphereGeometry(520, 24, 16);
+  const skyGeo = new THREE.SphereGeometry(520, 48, 28);
   const skyMat = new THREE.MeshBasicMaterial({
     map: skyTex,
     side: THREE.BackSide,
@@ -166,12 +167,13 @@ export function buildTrackAndEnvironment(
   disposables.push(skyTex, skyGeo, skyMat);
 
   // 1. Build Ribbon Road & Curbs Geometry
-  const segments = isF1 ? 960 : 480;
+  const segments = isF1 ? 1150 : 600;
   const roadPositions: number[] = [];
   const roadUvs: number[] = [];
   const roadIndices: number[] = [];
 
   const curbPositions: number[] = [];
+  const curbUvs: number[] = [];
   const curbColors: number[] = [];
   const curbIndices: number[] = [];
 
@@ -269,6 +271,7 @@ export function buildTrackAndEnvironment(
       leftX, leftY + 0.025, leftZ,
       leftX - right.x * curbW, leftY + 0.05, leftZ - right.z * curbW
     );
+    curbUvs.push(0, vCoord * 2.2, 1, vCoord * 2.2);
     curbColors.push(cr, cg, cb, cr, cg, cb);
 
     // Right curb (inner -> outer)
@@ -276,6 +279,7 @@ export function buildTrackAndEnvironment(
       rightX, rightY + 0.025, rightZ,
       rightX + right.x * curbW, rightY + 0.05, rightZ + right.z * curbW
     );
+    curbUvs.push(0, vCoord * 2.2, 1, vCoord * 2.2);
     curbColors.push(cr, cg, cb, cr, cg, cb);
 
     if (i < segments) {
@@ -305,10 +309,11 @@ export function buildTrackAndEnvironment(
     bumpMap: asphaltBumpTex,
     bumpScale: 0.022,
     normalMap: asphaltNormalTex,
-    normalScale: new THREE.Vector2(0.55, 0.55),
+    normalScale: new THREE.Vector2(0.65, 0.65),
     roughnessMap: asphaltRoughnessTex,
-    roughness: 0.88,
-    metalness: 0.06,
+    roughness: 0.86,
+    metalness: 0.08,
+    envMapIntensity: 1.32,
     polygonOffset: true,
     polygonOffsetFactor: -1,
     polygonOffsetUnits: -1,
@@ -325,20 +330,24 @@ export function buildTrackAndEnvironment(
     roadMat
   );
 
+  const curbNormalTex = createCurbNormalTexture(maxAnisotropy);
   const curbGeo = new THREE.BufferGeometry();
   curbGeo.setAttribute('position', new THREE.Float32BufferAttribute(curbPositions, 3));
+  curbGeo.setAttribute('uv', new THREE.Float32BufferAttribute(curbUvs, 2));
   curbGeo.setAttribute('color', new THREE.Float32BufferAttribute(curbColors, 3));
   curbGeo.setIndex(curbIndices);
   curbGeo.computeVertexNormals();
   const curbMat = new THREE.MeshStandardMaterial({
     vertexColors: true,
-    roughness: 0.65,
+    normalMap: curbNormalTex,
+    normalScale: new THREE.Vector2(0.9, 0.9),
+    roughness: 0.68,
     metalness: 0.05,
   });
   const curbMesh = new THREE.Mesh(curbGeo, curbMat);
   curbMesh.receiveShadow = true;
   group.add(curbMesh);
-  disposables.push(curbGeo, curbMat);
+  disposables.push(curbGeo, curbNormalTex, curbMat);
 
   // 1b. Continuous Metallic Armco Guardrails & Support Posts along Circuit
   const railPositions: number[] = [];
@@ -559,7 +568,7 @@ export function buildTrackAndEnvironment(
     rightP.castShadow = true;
 
     const bannerGeo = new THREE.BoxGeometry(roadHalfWidth * 2 + 1.8, 1.05, 0.22);
-    const bannerTex = createDistanceBannerTexture(`${dist}m MARKER`);
+    const bannerTex = createDistanceBannerTexture(`${dist}m MARKER`, maxAnisotropy);
     const bannerMat = new THREE.MeshStandardMaterial({ map: bannerTex, roughness: 0.45 });
     const banner = new THREE.Mesh(bannerGeo, bannerMat);
     banner.position.set(0, 4.2, 0);
@@ -578,7 +587,7 @@ export function buildTrackAndEnvironment(
   finishArch.position.copy(fPos);
   finishArch.rotation.y = Math.atan2(fTan.x, fTan.z);
 
-  const trussMat = new THREE.MeshStandardMaterial({ color: 0xf59e0b, metalness: 0.75, roughness: 0.25 });
+  const trussMat = new THREE.MeshStandardMaterial({ color: 0xf59e0b, metalness: 0.78, roughness: 0.24 });
   const pillarGeo = new THREE.BoxGeometry(0.55, 6.4, 0.55);
   const lPillar = new THREE.Mesh(pillarGeo, trussMat);
   lPillar.position.set(-roadHalfWidth - 0.9, 3.2, 0);
@@ -587,7 +596,12 @@ export function buildTrackAndEnvironment(
   rPillar.position.set(roadHalfWidth + 0.9, 3.2, 0);
   rPillar.castShadow = true;
 
-  const finishTex = createFinishBannerTexture();
+  const trussTopBarGeo = new THREE.BoxGeometry(roadHalfWidth * 2 + 2.6, 0.24, 0.56);
+  const trussTopBar = new THREE.Mesh(trussTopBarGeo, gantrySteelMat);
+  trussTopBar.position.set(0, 6.55, 0);
+  trussTopBar.castShadow = true;
+
+  const finishTex = createFinishBannerTexture(maxAnisotropy);
   const finishBannerGeo = new THREE.BoxGeometry(roadHalfWidth * 2 + 2.4, 2.1, 0.45);
   const finishBannerMat = new THREE.MeshStandardMaterial({ map: finishTex, roughness: 0.35 });
   const finishBanner = new THREE.Mesh(finishBannerGeo, finishBannerMat);
@@ -607,9 +621,9 @@ export function buildTrackAndEnvironment(
   const stripMesh = new THREE.Mesh(stripGeo, stripMat);
   stripMesh.position.set(0, 0.04, 0);
 
-  finishArch.add(lPillar, rPillar, finishBanner, stripMesh);
+  finishArch.add(lPillar, rPillar, trussTopBar, finishBanner, stripMesh);
   group.add(finishArch);
-  disposables.push(trussMat, pillarGeo, finishTex, finishBannerGeo, finishBannerMat, stripGeo, stripMat);
+  disposables.push(trussMat, pillarGeo, trussTopBarGeo, finishTex, finishBannerGeo, finishBannerMat, stripGeo, stripMat);
 
   // Cheering Fans & Trackside Crowd (Start Grid, Trackside Fan Zones, Stadium Stands, Finish Line)
   const dummy = new THREE.Object3D();
@@ -1342,8 +1356,9 @@ export function buildTrackAndEnvironment(
     const bTex = createBuildingTexture(1);
     const bMat = new THREE.MeshStandardMaterial({
       map: bTex,
-      roughness: 0.45,
-      metalness: 0.35,
+      roughness: 0.28,
+      metalness: 0.46,
+      envMapIntensity: 1.4,
     });
     const bInst = new THREE.InstancedMesh(bGeo, bMat, bCount);
     bInst.castShadow = true;
@@ -1464,23 +1479,40 @@ export function buildTrackAndEnvironment(
     const barnCount = isF1 ? 30 : 16;
     const barnGeo = new THREE.BoxGeometry(8, 5.5, 11);
     const barnMat = new THREE.MeshStandardMaterial({ color: 0xa63a2b, roughness: 0.85 });
+    const barnRoofGeo = new THREE.ConeGeometry(7.2, 3.4, 4);
+    barnRoofGeo.rotateY(Math.PI / 4);
+    const barnRoofMat = new THREE.MeshStandardMaterial({ color: 0x3b2f2f, roughness: 0.88 });
     const barns = new THREE.InstancedMesh(barnGeo, barnMat, barnCount);
+    const barnRoofs = new THREE.InstancedMesh(barnRoofGeo, barnRoofMat, barnCount);
+    barns.castShadow = true;
+    barnRoofs.castShadow = true;
     for (let i = 0; i < barnCount; i++) {
       const t = (i + 0.5) / barnCount;
       const p = curve.getPointAt(t);
       const tg = curve.getTangentAt(t).normalize();
       const rt = new THREE.Vector3().crossVectors(up, tg).normalize();
       const side = i % 2 === 0 ? 1 : -1;
-      dummy.position.set(p.x + rt.x * side * (roadHalfWidth + 18), p.y + 2.5, p.z + rt.z * side * (roadHalfWidth + 18));
-      dummy.rotation.set(0, Math.atan2(tg.x, tg.z), 0);
+      const yaw = Math.atan2(tg.x, tg.z);
+      const bx = p.x + rt.x * side * (roadHalfWidth + 18);
+      const bz = p.z + rt.z * side * (roadHalfWidth + 18);
+      dummy.position.set(bx, p.y + 2.5, bz);
+      dummy.rotation.set(0, yaw, 0);
       dummy.scale.set(1, 1, 1);
       dummy.updateMatrix();
       barns.setMatrixAt(i, dummy.matrix);
+
+      dummy.position.set(bx, p.y + 6.95, bz);
+      dummy.rotation.set(0, yaw, 0);
+      dummy.scale.set(0.95, 1, 1.25);
+      dummy.updateMatrix();
+      barnRoofs.setMatrixAt(i, dummy.matrix);
     }
     barns.instanceMatrix.needsUpdate = true;
+    barnRoofs.instanceMatrix.needsUpdate = true;
     barns.computeBoundingSphere();
-    group.add(barns);
-    disposables.push(barnGeo, barnMat);
+    barnRoofs.computeBoundingSphere();
+    group.add(barns, barnRoofs);
+    disposables.push(barnGeo, barnMat, barnRoofGeo, barnRoofMat);
   } else if (env.id === 'stadium') {
     // Tiered stadium grandstands + overhanging canopy roofs + floodlight towers
     const standCount = isF1 ? 184 : 96;
@@ -1830,9 +1862,10 @@ export function buildTrackAndEnvironment(
       map: nbTex,
       emissive: 0xffffff,
       emissiveMap: nbTex,
-      emissiveIntensity: 0.65,
-      roughness: 0.4,
-      metalness: 0.35,
+      emissiveIntensity: 0.72,
+      roughness: 0.28,
+      metalness: 0.45,
+      envMapIntensity: 1.4,
     });
     const nbInst = new THREE.InstancedMesh(nbGeo, nbMat, towerCount);
 

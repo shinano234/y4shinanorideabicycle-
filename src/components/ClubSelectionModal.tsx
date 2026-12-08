@@ -11,6 +11,7 @@ interface ClubSelectionModalProps {
   onChangePlayerSlot?: (slot: 1 | 2) => void;
   selectedClub: FootballClub;
   unlockedClubIds: string[];
+  winCount?: number;
   onSelectClub: (club: FootballClub) => void;
   onClose: () => void;
 }
@@ -22,6 +23,7 @@ export const ClubSelectionModal: React.FC<ClubSelectionModalProps> = ({
   onChangePlayerSlot,
   selectedClub,
   unlockedClubIds,
+  winCount = 0,
   onSelectClub,
   onClose,
 }) => {
@@ -193,7 +195,7 @@ export const ClubSelectionModal: React.FC<ClubSelectionModalProps> = ({
                     </div>
                     <div className="truncate text-xs text-slate-400">
                       {isLocked
-                        ? `Win a race to unlock · ${club.country}`
+                        ? `Win 3 races to unlock (${Math.min(winCount, 3)}/3) · ${club.country}`
                         : `${club.country} · ${club.leagueLabel}`}
                     </div>
                     <div className="mt-1.5 flex items-center gap-1.5">
@@ -216,7 +218,7 @@ export const ClubSelectionModal: React.FC<ClubSelectionModalProps> = ({
                 {isLocked ? (
                   <span
                     className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-white/15 bg-slate-800 text-slate-400"
-                    title="Win a race to unlock"
+                    title={`Win 3 races to unlock (${Math.min(winCount, 3)}/3)`}
                   >
                     <Lock className="h-3.5 w-3.5" />
                   </span>
